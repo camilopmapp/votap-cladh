@@ -1,0 +1,2857 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Panel de Administración - Votación Escolar</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; color: #1e293b; line-height: 1.6; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 1rem; }
+    .login-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .login-box { background: white; padding: 2rem; border-radius: 0.5rem; width: 90%; max-width: 400px; }
+    .login-box h2 { margin-bottom: 1rem; }
+    .login-box input { width: 100%; padding: 0.75rem; margin: 0.5rem 0; border: 2px solid #e2e8f0; border-radius: 0.375rem; }
+    .btn { display: inline-block; padding: 0.75rem 1.5rem; font-size: 1rem; font-weight: 600; border: none; border-radius: 0.5rem; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-secondary { background: #64748b; color: white; }
+    .btn-info { background: #06b6d4; color: white; }
+    .btn-purple { background: #8b5cf6; color: white; }
+
+    .header { background: white; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .admin-nav { background: #1e293b; padding: 1rem; margin: 0 -1rem 2rem -1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .admin-nav button { background: #334155; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.9rem; }
+    .admin-nav button.active { background: #3b82f6; }
+
+    .section { display: none; background: white; padding: 1.5rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+    .section.active { display: block; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: white; padding: 1.5rem; border-radius: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: center; border: 2px solid #e2e8f0; }
+    .stat-number { font-size: 2.5rem; font-weight: bold; color: #3b82f6; }
+    .stat-label { color: #64748b; margin-top: 0.5rem; }
+
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 0.5rem; overflow: hidden; margin-top: 1rem; font-size: 0.9rem; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; font-weight: 600; }
+
+    .import-area { border: 2px dashed #cbd5e1; padding: 2rem; text-align: center; border-radius: 0.5rem; margin: 1rem 0; }
+    .progress-bar { width: 100%; height: 20px; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin-top: 0.5rem; }
+    .progress-fill { height: 100%; background: #3b82f6; transition: width 0.3s; }
+
+    input[type="text"], input[type="file"], input[type="url"], input[type="password"] { width: 100%; padding: 0.75rem; border: 2px solid #e2e8f0; border-radius: 0.375rem; margin: 0.5rem 0; }
+    .card { background: #f8fafc; padding: 1rem; border-radius: 0.5rem; margin: 1rem 0; }
+
+    .candidate-photo { width: 55px; height: 70px; border-radius: 6px; object-fit: cover; border: 2px solid #e2e8f0; }
+    .photo-preview { max-width: 200px; max-height: 200px; border-radius: 0.5rem; margin: 0.5rem 0; }
+
+    .monitor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .monitor-card { background: white; border: 2px solid #e2e8f0; border-radius: 0.5rem; padding: 1rem; }
+    .monitor-card.voted { border-color: #10b981; background: #f0fdf4; }
+    .monitor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .monitor-title { font-weight: bold; color: #1e293b; }
+    .monitor-stats { display: flex; gap: 1rem; font-size: 0.875rem; color: #64748b; }
+
+    .live-indicator { display: inline-flex; align-items: center; gap: 0.5rem; color: #10b981; font-size: 0.875rem; margin-bottom: 1rem; }
+    .live-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    .winner-card { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px solid #f59e0b; border-radius: 0.75rem; padding: 1.5rem; text-align: center; margin: 1rem 0; }
+    .winner-trophy { font-size: 3rem; margin-bottom: 0.5rem; }
+    .results-closed { background: #fee2e2; border: 2px solid #ef4444; color: #991b1b; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+    .results-open { background: #dcfce7; border: 2px solid #22c55e; color: #166534; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+
+    .grade-section { margin-bottom: 1.5rem; }
+    .grade-title { font-size: 1.25rem; font-weight: bold; color: #1e40af; margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e2e8f0; }
+
+    .refresh-btn { background: #3b82f6; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.375rem; cursor: pointer; margin-bottom: 1rem; }
+    .refresh-btn:hover { background: #2563eb; }
+    .last-update { color: #64748b; font-size: 0.875rem; margin-top: 0.5rem; }
+
+    .small-note { font-size: 0.85rem; color: #64748b; margin-top: 0.5rem; }
+
+    .action-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .action-btn { padding: 0.5rem 1rem; font-size: 0.875rem; border-radius: 0.375rem; border: none; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+    .action-btn:hover { transform: translateY(-1px); }
+
+    /* Estilos para impresión de resultados */
+    .print-area { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      .print-area, .print-area * { visibility: visible; }
+      .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+    }
+
+    /* Estilos para carnets */
+    .carnet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; margin-top: 1rem; }
+    .carnet { border: 2px solid #1e293b; border-radius: 0.5rem; padding: 12px; background: white; page-break-inside: avoid; }
+    .carnet-header { display: flex; align-items: center; gap: 0.75rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.75rem; margin-bottom: 0.75rem; }
+    .carnet-logo { width: 60px; height: 60px; border-radius: 50%; object-fit: contain; padding: 5px; background: #fff; border: 1px solid #e2e8f0; }
+    .carnet-title { font-weight: bold; color: #1e293b; font-size: 0.9rem; }
+    .carnet-subtitle { font-size: 0.8rem; color: #64748b; }
+    .carnet-info { font-size: 0.85rem; }
+    .carnet-code { font-family: monospace; font-size: 1.25rem; font-weight: bold; color: #3b82f6; text-align: center; padding: 0.5rem; background: #f1f5f9; border-radius: 0.375rem; margin-top: 0.5rem; }
+    .carnet-qr-container { display: flex; justify-content: center; margin: 0.75rem 0; }
+    .carnet-qr-container img { border: 2px solid #e2e8f0; border-radius: 0.375rem; max-width: 120px; height: auto; }
+    .carnet-qr-container canvas { border: 2px solid #e2e8f0; border-radius: 0.375rem; max-width: 120px; height: auto; }
+    .carnet-footer { font-size: 0.7rem; color: #94a3b8; text-align: center; margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px dashed #e2e8f0; }
+
+    /* Área de filtros para carnets */
+    .filter-area { background: #f8fafc; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    .filter-group { display: flex; align-items: center; gap: 0.5rem; }
+    .filter-group label { font-size: 0.875rem; font-weight: 600; }
+    .filter-group select { padding: 0.5rem; border: 2px solid #e2e8f0; border-radius: 0.375rem; }
+
+    /* Modal overlay */
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.7); display: none; align-items: center; justify-content: center; z-index: 2000; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: white; border-radius: 0.75rem; padding: 2rem; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 1rem; }
+    .modal-header h3 { font-size: 1.5rem; color: #1e293b; }
+    .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 0.375rem; transition: all 0.2s; }
+    .modal-close:hover { background: #f1f5f9; color: #1e293b; }
+    .modal-body { margin-bottom: 1.5rem; }
+    .modal-footer { display: flex; gap: 0.75rem; justify-content: flex-end; padding-top: 1rem; border-top: 2px solid #e2e8f0; }
+    .form-group { margin-bottom: 1.25rem; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: #1e293b; font-size: 0.9rem; }
+    .form-group input, .form-group select { width: 100%; padding: 0.75rem; border: 2px solid #e2e8f0; border-radius: 0.375rem; font-size: 1rem; transition: border-color 0.2s; }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: #3b82f6; }
+    .form-group small { display: block; margin-top: 0.25rem; color: #64748b; font-size: 0.85rem; }
+    .code-preview { background: #f1f5f9; padding: 1rem; border-radius: 0.5rem; text-align: center; margin-top: 1rem; border: 2px dashed #cbd5e1; }
+    .code-preview-label { font-size: 0.875rem; color: #64748b; margin-bottom: 0.5rem; }
+    .code-preview-value { font-family: monospace; font-size: 1.75rem; font-weight: bold; color: #3b82f6; letter-spacing: 0.1em; }
+
+    /* Botón flotante para agregar estudiante */
+    .floating-add-btn { position: fixed; bottom: 2rem; right: 2rem; width: 60px; height: 60px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; border: none; border-radius: 50%; font-size: 1.75rem; cursor: pointer; box-shadow: 0 10px 25px rgba(59, 130, 246, 0.4); transition: all 0.3s; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .floating-add-btn:hover { transform: scale(1.1); box-shadow: 0 15px 35px rgba(59, 130, 246, 0.5); }
+    .floating-add-btn:active { transform: scale(0.95); }
+
+    /* Modal styles */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 2000; align-items: center; justify-content: center; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: white; padding: 2rem; border-radius: 0.75rem; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+    .modal-close:hover { color: #1e293b; }
+
+    /* Toast notifications */
+    .toast { position: fixed; bottom: 2rem; right: 2rem; padding: 1rem 1.5rem; border-radius: 0.5rem; color: white; font-weight: 600; z-index: 3000; transform: translateY(100px); opacity: 0; transition: all 0.3s; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #10b981; }
+    .toast.error { background: #ef4444; }
+    .toast.warning { background: #f59e0b; }
+    .toast.info { background: #3b82f6; }
+
+    /* Estilos para carga de archivos */
+    .file-upload-area { border: 2px dashed #cbd5e1; padding: 1.5rem; text-align: center; border-radius: 0.5rem; margin: 0.5rem 0; cursor: pointer; transition: all 0.2s; }
+    .file-upload-area:hover { border-color: #3b82f6; background: #f8fafc; }
+    .file-upload-area.dragover { border-color: #3b82f6; background: #dbeafe; }
+    .file-upload-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+    .file-upload-text { color: #64748b; font-size: 0.875rem; }
+    .image-preview-container { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; padding: 1rem; background: #f8fafc; border-radius: 0.5rem; }
+    .image-preview-container img { max-width: 150px; max-height: 150px; border-radius: 0.5rem; object-fit: cover; }
+    .image-info { font-size: 0.875rem; color: #64748b; }
+    .remove-image-btn { background: #ef4444; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.375rem; cursor: pointer; font-size: 0.875rem; }
+    .file-requirements { font-size: 0.8rem; color: #64748b; margin-top: 0.5rem; }
+    .file-error { color: #ef4444; font-size: 0.875rem; margin-top: 0.5rem; }
+  </style>
+</head>
+
+<body>
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-box">
+      <h2>🔐 Acceso Administrativo</h2>
+      <p>Ingresa el código de administrador</p>
+      <div style="position:relative; margin:0.5rem 0;">
+        <input type="password" id="admin-code" placeholder="Código admin" autocomplete="off" style="width:100%; padding-right:2.8rem;">
+        <button type="button"
+          onclick="const f=document.getElementById('admin-code'); const b=document.getElementById('toggle-pwd-btn'); if(f.type==='password'){f.type='text';b.textContent='🙈';}else{f.type='password';b.textContent='👁';}"
+          id="toggle-pwd-btn"
+          style="position:absolute;right:0.5rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;padding:0.2rem;"
+          title="Mostrar/ocultar contraseña">👁</button>
+      </div>
+      <button onclick="login()" class="btn btn-primary" style="width: 100%;">Ingresar</button>
+      <p class="small-note" id="api-debug"></p>
+      <p id="login-error" style="color: #ef4444; margin-top: 1rem;"></p>
+    </div>
+  </div>
+
+  <div class="container" id="admin-container" style="display:none;">
+    <div class="header">
+      <h1>⚙️ Panel de Administración</h1>
+      <div style="display:flex; gap:1rem; align-items:center; margin-top:0.5rem; flex-wrap:wrap;">
+        <span id="election-status">Estado: Cerrada</span>
+        <button id="btn-toggle" class="btn btn-primary" onclick="toggleElection()">Abrir Votación</button>
+      </div>
+    </div>
+
+    <nav class="admin-nav" id="admin-nav">
+      <button data-sec="dashboard" class="active">Dashboard</button>
+      <button data-sec="monitor">Monitoreo</button>
+      <button data-sec="results">Resultados</button>
+      <button data-sec="school">Colegio</button>
+      <button data-sec="candidates">Candidatos</button>
+      <button data-sec="students">Estudiantes</button>
+      <button data-sec="carnets">Carnets</button>
+      <button data-sec="qrcodes">Códigos QR</button>
+      <button data-sec="import">Importar Excel</button>
+    </nav>
+
+    <section id="sec-dashboard" class="section active">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-number" id="stat-total">0</div><div class="stat-label">Total Estudiantes</div></div>
+        <div class="stat-card"><div class="stat-number" id="stat-voted">0</div><div class="stat-label">Han Votado</div></div>
+        <div class="stat-card"><div class="stat-number" id="stat-participation">0%</div><div class="stat-label">Participación</div></div>
+        <div class="stat-card"><div class="stat-number" id="stat-candidates">0</div><div class="stat-label">Candidatos</div></div>
+      </div>
+      <h3>Participación por Grado</h3>
+      <div id="grade-stats"></div>
+    </section>
+
+    <section id="sec-monitor" class="section">
+      <div class="live-indicator"><span class="live-dot"></span><span>Monitoreo en tiempo real</span></div>
+      <button onclick="loadMonitorData()" class="refresh-btn">🔄 Actualizar ahora</button>
+      <div class="last-update" id="monitor-last-update"></div>
+
+      <div class="card" style="margin-top: 1rem;">
+        <h3>Resumen General</h3>
+        <div id="monitor-summary" style="margin-top: 1rem;"></div>
+      </div>
+
+      <h3 style="margin-top: 1.5rem;">Detalle por Grado y Curso</h3>
+      <div id="monitor-courses" style="margin-top: 1rem;"></div>
+
+      <h3 style="margin-top: 1.5rem;">Por Grado (Consolidado)</h3>
+      <div id="monitor-grades" style="margin-top: 1rem;"></div>
+    </section>
+
+    <section id="sec-results" class="section">
+      <div class="action-buttons">
+        <button onclick="loadFinalResults()" class="action-btn btn-secondary">🔄 Actualizar Resultados</button>
+        <button onclick="printResults()" class="action-btn btn-primary">🖨️ Imprimir Acta</button>
+        <button onclick="exportResultsPDF()" class="action-btn btn-info">📄 Exportar PDF</button>
+      </div>
+      
+      <div id="results-status"></div>
+      <div id="final-results-content"></div>
+      
+      <!-- Área de impresión oculta -->
+      <div id="print-area" class="print-area"></div>
+    </section>
+
+    <section id="sec-school" class="section">
+      <h2>Configuración del Colegio</h2>
+
+      <!-- ====== MODO DE ELECCIÓN ====== -->
+      <div class="card" style="margin-bottom:1.5rem; border-left: 5px solid #3b82f6;">
+        <h3>🗳️ Modo de Elección</h3>
+        <p style="margin: 0.5rem 0 1rem; color:#64748b;">
+          Define si se vota por Personero, Contralor o ambos cargos. Solo puedes cambiar esto con la votación <strong>cerrada</strong>.
+        </p>
+
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
+          <label id="mode-btn-personero" onclick="selectMode('personero')" style="flex:1; min-width:140px; cursor:pointer; border:2px solid #e2e8f0; border-radius:10px; padding:1rem; text-align:center; transition:all .2s; background:#f8fafc;">
+            <div style="font-size:1.8rem; margin-bottom:.3rem;">🎓</div>
+            <div style="font-weight:700; font-size:1rem;">Solo Personero</div>
+            <div style="font-size:.8rem; color:#64748b; margin-top:.2rem;">Una sola votación</div>
+          </label>
+          <label id="mode-btn-contralor" onclick="selectMode('contralor')" style="flex:1; min-width:140px; cursor:pointer; border:2px solid #e2e8f0; border-radius:10px; padding:1rem; text-align:center; transition:all .2s; background:#f8fafc;">
+            <div style="font-size:1.8rem; margin-bottom:.3rem;">📊</div>
+            <div style="font-weight:700; font-size:1rem;">Solo Contralor</div>
+            <div style="font-size:.8rem; color:#64748b; margin-top:.2rem;">Una sola votación</div>
+          </label>
+          <label id="mode-btn-ambos" onclick="selectMode('ambos')" style="flex:1; min-width:140px; cursor:pointer; border:2px solid #e2e8f0; border-radius:10px; padding:1rem; text-align:center; transition:all .2s; background:#f8fafc;">
+            <div style="font-size:1.8rem; margin-bottom:.3rem;">🗳️</div>
+            <div style="font-weight:700; font-size:1rem;">Personero y Contralor</div>
+            <div style="font-size:.8rem; color:#64748b; margin-top:.2rem;">Dos votaciones seguidas</div>
+          </label>
+        </div>
+
+        <input type="hidden" id="election-mode-value" value="personero">
+
+        <button onclick="saveElectionMode()" class="btn btn-primary" style="width:auto;">
+          💾 Guardar Modo
+        </button>
+        <div id="election-mode-status" style="margin-top:.6rem; font-size:.9rem; color:#64748b;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Escudo y Nombre del Colegio</h3>
+        <p style="margin-bottom: 1rem; color: #64748b;">Estos datos aparecerán en los carnets y en la página de votación.</p>
+
+        <label>Nombre del Colegio:</label>
+        <input type="text" id="school-name" placeholder="Ej: Colegio San José">
+
+        <label>Escudo del Colegio:</label>
+        <div class="file-upload-area" id="school-logo-upload-area" onclick="document.getElementById('school-logo-file').click()">
+          <div class="file-upload-icon">🖼️</div>
+          <div class="file-upload-text">Haz clic aquí para seleccionar una imagen</div>
+          <div class="file-requirements">Formatos permitidos: JPG, PNG, GIF, WebP. Máximo 500KB.</div>
+        </div>
+        <input type="file" id="school-logo-file" accept="image/jpeg,image/png,image/gif,image/webp" style="display: none;" onchange="handleImageUpload(this, 'school-logo-preview', 'school-logo-data')">
+        <div id="school-logo-error" class="file-error"></div>
+        
+        <div id="school-logo-preview" class="image-preview-container" style="display: none;">
+          <img id="school-logo-img" src="" alt="Vista previa del escudo">
+          <div class="image-info">
+            <p><strong>Archivo seleccionado:</strong> <span id="school-logo-filename"></span></p>
+            <p><strong>Tamaño:</strong> <span id="school-logo-filesize"></span></p>
+          </div>
+          <button type="button" class="remove-image-btn" onclick="removeImage('school-logo-preview', 'school-logo-data')">✕ Quitar</button>
+        </div>
+        
+        <!-- Campo oculto para almacenar imagen Base64 -->
+        <input type="hidden" id="school-logo-data" value="">
+        
+        <!-- Campo oculto para compatibilidad con URLs existentes -->
+        <input type="hidden" id="school-logo-url-legacy" placeholder="https://...">
+
+        <div id="logo-preview"></div>
+        <button onclick="saveSchoolConfig()" class="btn btn-primary" style="width:auto; margin-top:1rem;">Guardar Configuración</button>
+      </div>
+
+      <div class="card" style="margin-top:1.5rem; border-left:5px solid #8b5cf6;">
+        <h3>🔑 Código de Administrador</h3>
+        <p style="margin-bottom:1rem; color:#64748b;">
+          Es el código que usas para entrar a este panel.
+          <strong>Cámbialo inmediatamente</strong> si aún tienes el valor por defecto (<code>admin123</code>).
+        </p>
+
+        <label for="current-admin-code-input">Código actual (verificación):</label>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem;margin-bottom:.75rem;">
+          <input type="password" id="current-admin-code-input" placeholder="Escribe tu código actual" autocomplete="off" style="flex:1;margin:0;">
+        </div>
+
+        <label for="new-admin-code-input">Nuevo código:</label>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem;margin-bottom:.75rem;">
+          <input type="password" id="new-admin-code-input" placeholder="Mínimo 6 caracteres" autocomplete="new-password" style="flex:1;margin:0;">
+        </div>
+
+        <label for="confirm-admin-code-input">Confirmar nuevo código:</label>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem;">
+          <input type="password" id="confirm-admin-code-input" placeholder="Repite el nuevo código" autocomplete="new-password" style="flex:1;margin:0;">
+          <button onclick="changeAdminCode()" class="btn btn-purple" style="white-space:nowrap;width:auto;">🔑 Cambiar</button>
+        </div>
+        <div id="admin-code-status" style="margin-top:.6rem;font-size:.9rem;"></div>
+
+        <div style="margin-top:1rem;padding:.9rem 1rem;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:10px;">
+          <p style="font-size:.88rem;color:#6d28d9;line-height:1.6;">
+            ⚠️ <strong>Recuerda:</strong> si olvidas el código, deberás cambiarlo directamente en Supabase → Table Editor → tabla <code style="background:#ede9fe;padding:.1rem .3rem;border-radius:4px;">config</code> → campo <code style="background:#ede9fe;padding:.1rem .3rem;border-radius:4px;">admin_code</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.5rem;">
+        <h3>🔒 Contraseña de Terminales de Votación</h3>
+        <p style="margin-bottom: 1rem; color: #64748b;">
+          Configura una contraseña para activar los dispositivos (PC o celulares) que se usarán como terminales de votación.
+          Cuando un estudiante escanee el QR, el dispositivo pedirá esta contraseña antes de permitir votar.
+          <strong>Si dejas el campo vacío, no se requerirá contraseña.</strong>
+        </p>
+
+        <label for="voting-password-input">Contraseña de terminal:</label>
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem;">
+          <input
+            type="text"
+            id="voting-password-input"
+            placeholder="Ej: vota2025 (dejar vacío para desactivar)"
+            autocomplete="off"
+            style="flex:1;"
+          >
+          <button onclick="saveVotingPassword()" class="btn btn-primary" style="white-space:nowrap;width:auto;">
+            💾 Guardar
+          </button>
+        </div>
+        <div id="voting-password-status" style="margin-top:.6rem;font-size:.9rem;color:#64748b;"></div>
+
+        <div style="margin-top:1rem;padding:.9rem 1rem;background:#eff6ff;border:2px solid #bfdbfe;border-radius:10px;">
+          <p style="font-size:.9rem;color:#1e40af;font-weight:600;margin-bottom:.4rem;">📋 ¿Cómo funciona?</p>
+          <ul style="font-size:.88rem;color:#1e40af;padding-left:1.2rem;line-height:1.7;">
+            <li>El administrador activa cada terminal escribiendo esta contraseña.</li>
+            <li>Una vez activada, la terminal permanece habilitada durante toda la sesión del navegador.</li>
+            <li>Al cerrar el navegador o abrir una ventana nueva, se requiere la contraseña nuevamente.</li>
+            <li>Puedes cambiar la contraseña en cualquier momento desde aquí.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-candidates" class="section">
+      <h2>Gestión de Candidatos</h2>
+
+      <!-- Pestañas por cargo -->
+      <div style="display:flex; gap:0.5rem; margin-bottom:1.25rem; border-bottom:2px solid #e2e8f0; padding-bottom:0.75rem; flex-wrap:wrap;">
+        <button id="tab-btn-all" onclick="setCandidateTab('all')" class="btn btn-primary" style="padding:.5rem 1.1rem; font-size:.9rem;">📋 Todos</button>
+        <button id="tab-btn-personero" onclick="setCandidateTab('personero')" class="btn btn-secondary" style="padding:.5rem 1.1rem; font-size:.9rem;">🎓 Personeros</button>
+        <button id="tab-btn-contralor" onclick="setCandidateTab('contralor')" class="btn btn-secondary" style="padding:.5rem 1.1rem; font-size:.9rem;">📊 Contralores</button>
+      </div>
+
+      <div class="card">
+        <h3>➕ Agregar Candidato</h3>
+        <input type="text" id="new-candidate-name" placeholder="Nombre completo">
+        <input type="text" id="new-candidate-party" placeholder="Partido/Lista (opcional)">
+
+        <div style="margin:.5rem 0 .75rem;">
+          <label style="display:block; font-weight:600; margin-bottom:.4rem; color:#1e293b;">Cargo al que se postula: *</label>
+          <div style="display:flex; gap:.6rem;">
+            <label id="role-new-personero" onclick="selectNewCandidateRole('personero')" style="flex:1; cursor:pointer; border:2px solid #3b82f6; border-radius:8px; padding:.65rem .8rem; text-align:center; background:#eff6ff; font-weight:700; color:#1d4ed8; transition:all .2s;">🎓 Personero</label>
+            <label id="role-new-contralor" onclick="selectNewCandidateRole('contralor')" style="flex:1; cursor:pointer; border:2px solid #e2e8f0; border-radius:8px; padding:.65rem .8rem; text-align:center; background:#f8fafc; font-weight:600; color:#64748b; transition:all .2s;">📊 Contralor</label>
+          </div>
+          <input type="hidden" id="new-candidate-role" value="personero">
+        </div>
+
+        <label>Foto del candidato:</label>
+        <div class="file-upload-area" id="candidate-photo-upload-area" onclick="document.getElementById('new-candidate-photo-file').click()">
+          <div class="file-upload-icon">📷</div>
+          <div class="file-upload-text">Haz clic aquí para seleccionar una foto</div>
+          <div class="file-requirements">Formatos permitidos: JPG, PNG, GIF, WebP. Máximo 500KB.</div>
+        </div>
+        <input type="file" id="new-candidate-photo-file" accept="image/jpeg,image/png,image/gif,image/webp" style="display: none;" onchange="handleImageUpload(this, 'new-candidate-photo-preview', 'new-candidate-photo-data')">
+        <div id="new-candidate-photo-error" class="file-error"></div>
+        
+        <div id="new-candidate-photo-preview" class="image-preview-container" style="display: none;">
+          <img id="new-candidate-photo-img" src="" alt="Vista previa de la foto">
+          <div class="image-info">
+            <p><strong>Archivo seleccionado:</strong> <span id="new-candidate-photo-filename"></span></p>
+            <p><strong>Tamaño:</strong> <span id="new-candidate-photo-filesize"></span></p>
+          </div>
+          <button type="button" class="remove-image-btn" onclick="removeImage('new-candidate-photo-preview', 'new-candidate-photo-data')">✕ Quitar</button>
+        </div>
+        
+        <input type="hidden" id="new-candidate-photo-data" value="">
+        <input type="hidden" id="new-candidate-photo-url-legacy" value="">
+
+        <button onclick="addCandidate()" class="btn btn-primary" style="width:auto; margin-top:.5rem;">Agregar Candidato</button>
+      </div>
+      <div id="candidates-list-admin"></div>
+    </section>
+
+    <section id="sec-students" class="section">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+        <h2>Gestión de Estudiantes</h2>
+        <div>
+          <button onclick="resetElectionVotes()" class="action-btn btn-warning" title="Restablece los votos sin borrar estudiantes">🔄 Restablecer Votación</button>
+          <button onclick="resetCodes()" class="action-btn btn-secondary">Regenerar Códigos</button>
+          <button onclick="clearStudents()" class="action-btn btn-danger" title="Elimina solo los estudiantes">🗑️ Eliminar Estudiantes</button>
+        </div>
+      </div>
+
+      <!-- Estadísticas de participación por curso -->
+      <div id="course-stats-container" style="margin-bottom: 1.5rem;"></div>
+
+      <!-- Filtros avanzados -->
+      <div class="card" style="background: #f8fafc; padding: 1.5rem;">
+        <h3 style="margin-bottom: 1rem; color: #1e293b;">🔍 Filtros</h3>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #475569;">Estado de Voto:</label>
+            <select id="filter-vote-status" onchange="applyStudentFilters()" style="width: 100%; padding: 0.5rem; border: 2px solid #e2e8f0; border-radius: 0.375rem;">
+              <option value="all">📋 Todos</option>
+              <option value="voted">✅ Han votado</option>
+              <option value="pending">⏳ No han votado</option>
+            </select>
+          </div>
+          
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #475569;">Grado:</label>
+            <select id="filter-student-grade" onchange="applyStudentFilters()" style="width: 100%; padding: 0.5rem; border: 2px solid #e2e8f0; border-radius: 0.375rem;">
+              <option value="all">Todos los grados</option>
+            </select>
+          </div>
+          
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #475569;">Curso:</label>
+            <select id="filter-student-course" onchange="applyStudentFilters()" style="width: 100%; padding: 0.5rem; border: 2px solid #e2e8f0; border-radius: 0.375rem;">
+              <option value="all">Todos los cursos</option>
+            </select>
+          </div>
+          
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: #475569;">Buscar por nombre:</label>
+            <input type="text" id="filter-student-name" placeholder="Escribe un nombre..." oninput="applyStudentFilters()" style="width: 100%; padding: 0.5rem; border: 2px solid #e2e8f0; border-radius: 0.375rem;">
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button onclick="clearStudentFilters()" class="btn btn-secondary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">🔄 Limpiar filtros</button>
+          <button onclick="exportFilteredStudents()" class="btn btn-success" style="padding: 0.5rem 1rem; font-size: 0.875rem;">📥 Exportar filtrados a Excel</button>
+          <button onclick="printFilteredCarnets()" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.875rem;">🖨️ Imprimir carnets filtrados</button>
+          <button onclick="copyFilteredCodes()" class="btn btn-info" style="padding: 0.5rem 1rem; font-size: 0.875rem;">📋 Copiar códigos</button>
+        </div>
+      </div>
+
+      <!-- Contador de resultados filtrados -->
+      <div id="filter-counter" style="margin: 1rem 0; padding: 0.75rem; background: #dbeafe; border-left: 4px solid #3b82f6; border-radius: 0.375rem; font-weight: 600; color: #1e40af;">
+        Mostrando todos los estudiantes
+      </div>
+
+      <div id="students-table-container"></div>
+
+      <!-- Botón flotante para agregar estudiante (solo visible en esta sección) -->
+      <button id="floating-add-student-btn" class="floating-add-btn" onclick="openAddStudentModal()" style="display: none;" title="Agregar estudiante">
+        ➕
+      </button>
+    </section>
+
+    <!-- Modal para agregar estudiante manualmente -->
+    <div id="add-student-modal" class="modal-overlay">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>➕ Agregar Estudiante</h3>
+          <button class="modal-close" onclick="closeAddStudentModal()">✕</button>
+        </div>
+        
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Nombre completo: *</label>
+            <input type="text" id="new-student-name" placeholder="Ej: Juan Pérez García" />
+            <small>Ingresa el nombre completo del estudiante</small>
+          </div>
+
+          <div class="form-group">
+            <label>Grado: *</label>
+            <select id="new-student-grade" onchange="updateCodePreview()">
+              <option value="">Selecciona un grado</option>
+              <option value="0">0° (Transición)</option>
+              <option value="1">1°</option>
+              <option value="2">2°</option>
+              <option value="3">3°</option>
+              <option value="4">4°</option>
+              <option value="5">5°</option>
+              <option value="6">6°</option>
+              <option value="7">7°</option>
+              <option value="8">8°</option>
+              <option value="9">9°</option>
+              <option value="10">10°</option>
+              <option value="11">11°</option>
+              <option value="12">12°</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Curso: *</label>
+            <select id="new-student-course" onchange="updateCodePreview()">
+              <option value="">Selecciona un curso</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+              <option value="7">7</option>
+              <option value="8">8</option>
+              <option value="9">9</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Número de lista: *</label>
+            <select id="new-student-list-mode" onchange="toggleListInput()">
+              <option value="auto">Autoasignar (siguiente disponible)</option>
+              <option value="manual">Ingresar manualmente</option>
+            </select>
+            <input type="number" id="new-student-list" min="1" max="99" placeholder="1-99" style="margin-top: 0.5rem; display: none;" onchange="updateCodePreview()" />
+            <small>El número de lista se usará para generar el código único</small>
+          </div>
+
+          <div class="code-preview">
+            <div class="code-preview-label">Código que se generará:</div>
+            <div class="code-preview-value" id="code-preview-display">-----</div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeAddStudentModal()">Cancelar</button>
+          <button class="btn btn-success" onclick="addStudentManually()">✅ Agregar Estudiante</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="sec-carnets" class="section">
+      <h2>🎴 Generador de Carnets Electorales</h2>
+      <p style="margin-bottom: 1rem; color: #64748b;">
+        Genera carnets electorales para imprimir. Cada carnet incluye el <strong>código numérico</strong> y un <strong>código QR</strong> 
+        para que el estudiante pueda votar de la forma que prefiera.
+      </p>
+      
+      <div class="card" style="background:#ecfdf5; border-left:4px solid #10b981; margin-bottom:1rem;">
+        <h4>✨ Carnets con doble opción</h4>
+        <ul style="margin-left:1.5rem; margin-top:0.5rem;">
+          <li><strong>Código numérico:</strong> El estudiante puede ingresar manualmente su código de 5 dígitos</li>
+          <li><strong>Código QR:</strong> El estudiante puede escanear el QR con su celular para votar automáticamente</li>
+          <li>Ambas opciones están en el mismo carnet - ¡el estudiante elige!</li>
+        </ul>
+      </div>
+      
+      <div class="filter-area">
+        <div class="filter-group">
+          <label>Grado:</label>
+          <select id="filter-grade" onchange="loadStudentsForCarnets()">
+            <option value="all">Todos los grados</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Curso:</label>
+          <select id="filter-course" onchange="loadStudentsForCarnets()">
+            <option value="all">Todos los cursos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Estado:</label>
+          <select id="filter-status" onchange="loadStudentsForCarnets()">
+            <option value="all">Todos</option>
+            <option value="pending">Pendientes de votar</option>
+            <option value="voted">Ya voteron</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button onclick="loadStudentsForCarnets()" class="action-btn btn-secondary">🔄 Actualizar Lista</button>
+        <button onclick="printCarnets()" class="action-btn btn-primary">🖨️ Imprimir Carnets</button>
+        <button onclick="exportCarnetsPDF()" class="action-btn btn-info">📄 Exportar PDF</button>
+        <button onclick="selectAllCarnets()" class="action-btn btn-success">✅ Seleccionar Todos</button>
+        <button onclick="deselectAllCarnets()" class="action-btn btn-secondary">❌ Deseleccionar Todos</button>
+      </div>
+
+      <div id="carnets-container" class="carnet-grid">
+        <p style="color: #64748b; text-align: center; padding: 2rem;">Cargando estudiantes...</p>
+      </div>
+    </section>
+
+    <section id="sec-qrcodes" class="section">
+      <h2>📱 Códigos QR para Votación</h2>
+      
+      <div class="card" style="background:#ecfdf5; border-left:4px solid #10b981;">
+        <h4>✅ ¡Los carnets ya incluyen códigos QR!</h4>
+        <p style="margin-top:0.5rem;">
+          Los <strong>Carnets Electorales</strong> (sección anterior) ya incluyen automáticamente el código QR de cada estudiante.
+          <strong>No necesitas generar códigos QR por separado</strong> - solo imprime los carnets.
+        </p>
+      </div>
+
+      <div class="card" style="background:#fffbeb; border-left:4px solid #f59e0b; margin-top:1rem;">
+        <h4>🤔 ¿Cuándo usar esta sección?</h4>
+        <p style="margin-top:0.5rem;">
+          Esta página de códigos QR independientes es <strong>opcional</strong> y solo útil si:
+        </p>
+        <ul style="margin-left:1.5rem; margin-top:0.5rem;">
+          <li>Quieres distribuir códigos QR digitalmente (sin imprimir carnets)</li>
+          <li>Necesitas códigos QR más grandes para imprimir separado</li>
+          <li>Quieres solo el QR sin el carnet completo</li>
+        </ul>
+        <p style="margin-top:0.5rem;">
+          <strong>Para uso normal:</strong> Ve a la sección "Carnets" que ya incluye todo lo que necesitas.
+        </p>
+      </div>
+      
+      <div class="action-buttons" style="margin-top:1rem;">
+        <button onclick="window.location.hash = '#carnets'; showSection('carnets', document.querySelector('[data-sec=carnets]'))" class="action-btn btn-success" style="font-size:1rem; padding:0.75rem 1.5rem;">
+          🎴 Ir a Generar Carnets (Recomendado)
+        </button>
+        <button onclick="window.open('generar-qr.html', '_blank')" class="action-btn btn-secondary">
+          📱 Abrir Generador QR Independiente (Opcional)
+        </button>
+      </div>
+
+      <div class="card" style="background:#dbeafe; border-left:4px solid #3b82f6; margin-top:1rem;">
+        <h4>💡 ¿Cómo funcionan los códigos QR?</h4>
+        <ul style="margin-left:1.5rem; margin-top:0.5rem;">
+          <li>Cada código QR contiene el código único del estudiante</li>
+          <li>El estudiante escanea el QR con su celular</li>
+          <li>Se abre automáticamente la página de votación con su código pre-cargado</li>
+          <li>Solo debe confirmar su identidad y seleccionar su candidato</li>
+          <li><strong>También puede ingresar el código manualmente si lo prefiere</strong></li>
+        </ul>
+      </div>
+
+      <div class="card" style="margin-top:1rem;">
+        <h4>🔧 Opciones de votación para estudiantes</h4>
+        <p style="color:#64748b; margin-bottom:0.75rem;">
+          En la página de votación, los estudiantes tienen estas opciones:
+        </p>
+        <ul style="margin-left:1.5rem;">
+          <li><strong>Escanear QR del carnet:</strong> Con la cámara del celular, abre directamente la página</li>
+          <li><strong>Botón "Escanear QR":</strong> Usar la cámara del dispositivo para escanear el QR</li>
+          <li><strong>Ingresar código manualmente:</strong> Escribir el código de 5 dígitos</li>
+        </ul>
+        <p style="margin-top:0.75rem; padding:0.75rem; background:#f8fafc; border-radius:0.5rem; font-size:0.9rem;">
+          <strong>💡 Tip:</strong> Los carnets incluyen ambas opciones (código numérico y QR) para máxima flexibilidad.
+        </p>
+      </div>
+    </section>
+
+    <section id="sec-import" class="section">
+      <h2>Importar desde Excel</h2>
+
+      <div class="card" style="background:#dbeafe; border-left:4px solid #3b82f6;">
+        <h4>📋 Instrucciones</h4>
+        <ul style="margin-left:1.5rem; margin-top:0.5rem;">
+          <li>El archivo puede ser <strong>.xlsx, .xls o .csv</strong></li>
+          <li>La primera fila debe tener los títulos de columnas</li>
+          <li>Columnas reconocidas: <strong>Nombre, Grado, Curso</strong></li>
+          <li>Los códigos se generan: <strong>GGCLL</strong> (ej: 06105)</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Seleccionar Archivo</h3>
+        <div class="import-area">
+          <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" style="display:none;">
+          <button onclick="document.getElementById('excel-file').click()" class="btn btn-primary" style="width:auto;">📁 Seleccionar Archivo Excel</button>
+          <p style="margin-top:1rem; color:#64748b;" id="file-name">Ningún archivo seleccionado</p>
+        </div>
+
+        <div id="import-preview"></div>
+        <button id="btn-import" onclick="importStudents()" class="btn btn-success" style="display:none; width:100%; margin-top:1rem;">✅ Importar Estudiantes</button>
+        <div id="import-result"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Área de impresión de carnets -->
+  <div id="carnets-print-area" class="print-area"></div>
+
+  <!-- Modal para editar candidato (foto, nombre, partido) -->
+  <div id="edit-photo-modal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>✏️ Editar Candidato</h3>
+        <button class="modal-close" onclick="closeEditPhotoModal()">&times;</button>
+      </div>
+      <div id="edit-photo-content">
+
+        <label style="font-weight:600;display:block;margin-bottom:.25rem;">Nombre completo:</label>
+        <input type="text" id="edit-candidate-name" placeholder="Nombre del candidato" style="width:100%;padding:.65rem .9rem;border:2px solid #e2e8f0;border-radius:8px;font-size:.95rem;margin-bottom:.75rem;outline:none;" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
+
+        <label style="font-weight:600;display:block;margin-bottom:.25rem;">Partido / Lista (opcional):</label>
+        <input type="text" id="edit-candidate-party" placeholder="Ej: Lista 1" style="width:100%;padding:.65rem .9rem;border:2px solid #e2e8f0;border-radius:8px;font-size:.95rem;margin-bottom:.75rem;outline:none;" onfocus="this.style.borderColor='#3b82f6'" onblur="this.style.borderColor='#e2e8f0'">
+
+        <label style="font-weight:600;display:block;margin-bottom:.25rem;">Foto del candidato:</label>
+        <div class="file-upload-area" id="edit-candidate-photo-upload-area" onclick="document.getElementById('edit-candidate-photo-file').click()">
+          <div class="file-upload-icon">📷</div>
+          <div class="file-upload-text">Haz clic aquí para seleccionar una nueva foto</div>
+          <div class="file-requirements">Formatos permitidos: JPG, PNG, GIF, WebP. Máximo 500KB.</div>
+        </div>
+        <input type="file" id="edit-candidate-photo-file" accept="image/jpeg,image/png,image/gif,image/webp" style="display: none;" onchange="handleImageUpload(this, 'edit-candidate-photo-preview', 'edit-candidate-photo-data', 'edit-photo-error')">
+        <div id="edit-photo-error" class="file-error"></div>
+        
+        <div id="edit-candidate-photo-preview" class="image-preview-container" style="display: none;">
+          <img id="edit-candidate-photo-img" src="" alt="Vista previa de la foto">
+          <div class="image-info">
+            <p><strong>Archivo seleccionado:</strong> <span id="edit-candidate-photo-filename"></span></p>
+            <p><strong>Tamaño:</strong> <span id="edit-candidate-photo-filesize"></span></p>
+          </div>
+          <button type="button" class="remove-image-btn" onclick="removeImage('edit-candidate-photo-preview', 'edit-candidate-photo-data'); document.getElementById('edit-candidate-photo-removed').value='1';">✕ Quitar</button>
+        </div>
+        
+        <input type="hidden" id="edit-candidate-photo-data" value="">
+        <input type="hidden" id="edit-candidate-photo-removed" value="0">
+        <input type="hidden" id="edit-candidate-id" value="">
+        
+        <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
+          <button onclick="closeEditPhotoModal()" class="btn btn-secondary">Cancelar</button>
+          <button onclick="saveCandidateEdit()" class="btn btn-primary">💾 Guardar Cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container"></div>
+
+  <script>
+    // ✅ API absoluta (evita fallos por rutas relativas)
+    const API_URL = `${location.origin}/api`;
+
+    let adminCode = localStorage.getItem('admin_code') || '';
+    let excelData = [];
+    let schoolConfig = {};
+    let monitorInterval = null;
+    let allStudentsForCarnets = [];
+
+    // Debug visible para que veas a qué API está pegando
+    document.getElementById('api-debug').textContent = `API: ${API_URL}`;
+
+    if (adminCode) document.getElementById('admin-code').value = adminCode;
+
+    // NAV
+    document.getElementById('admin-nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-sec]');
+      if (!btn) return;
+      showSection(btn.getAttribute('data-sec'), btn);
+    });
+
+    // ========== FUNCIONES DE CARGA DE IMÁGENES ==========
+    
+    /**
+     * Valida que el archivo sea una imagen y no supere 500KB
+     */
+    function validateImageFile(file) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      const maxSize = 500 * 1024; // 500KB en bytes
+
+      if (!allowedTypes.includes(file.type)) {
+        return { valid: false, error: 'Tipo de archivo no permitido. Solo se aceptan JPG, PNG, GIF y WebP.' };
+      }
+
+      if (file.size > maxSize) {
+        return { valid: false, error: `El archivo es muy grande (${formatFileSize(file.size)}). Máximo permitido: 500KB.` };
+      }
+
+      return { valid: true };
+    }
+
+    /**
+     * Formatea el tamaño del archivo para mostrarlo
+     */
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    /**
+     * Maneja la carga de un archivo de imagen
+     */
+    function handleImageUpload(input, previewContainerId, dataFieldId, errorFieldId = null) {
+      const file = input.files[0];
+      if (!file) return;
+
+      // Validar el archivo
+      const validation = validateImageFile(file);
+      if (!validation.valid) {
+        if (errorFieldId) {
+          document.getElementById(errorFieldId).textContent = validation.error;
+        }
+        input.value = ''; // Limpiar el input
+        showToast(validation.error, 'error');
+        return;
+      }
+
+      // Limpiar mensaje de error si existe
+      if (errorFieldId) {
+        document.getElementById(errorFieldId).textContent = '';
+      }
+
+      // Convertir a Base64
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Data = e.target.result;
+        
+        // Guardar en campo oculto
+        document.getElementById(dataFieldId).value = base64Data;
+
+        // Mostrar previsualización
+        const previewContainer = document.getElementById(previewContainerId);
+        const previewImg = previewContainer.querySelector('img');
+        const filenameSpan = document.getElementById(previewContainerId.replace('-preview', '-filename'));
+        const filesizeSpan = document.getElementById(previewContainerId.replace('-preview', '-filesize'));
+
+        previewImg.src = base64Data;
+        filenameSpan.textContent = file.name;
+        filesizeSpan.textContent = formatFileSize(file.size);
+        previewContainer.style.display = 'flex';
+
+        // Limpiar el input de archivo para evitar confusión
+        input.value = '';
+
+        showToast('Imagen cargada correctamente', 'success');
+      };
+
+      reader.onerror = function() {
+        showToast('Error al leer el archivo', 'error');
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+    /**
+     * Elimina una imagen cargada
+     */
+    function removeImage(previewContainerId, dataFieldId) {
+      document.getElementById(previewContainerId).style.display = 'none';
+      document.getElementById(dataFieldId).value = '';
+      showToast('Imagen eliminada', 'info');
+    }
+
+    /**
+     * Maneja el cambio de URL del logo (compatibilidad hacia atrás)
+     */
+    // Función deshabilitada - ya no se permite cargar escudo por URL
+    /*
+    function handleLogoUrlChange(url) {
+      if (url && url.startsWith('http')) {
+        // Limpiar datos de archivo si hay URL
+        document.getElementById('school-logo-data')?.remove();
+        document.getElementById('school-logo-preview').style.display = 'none';
+        
+        // Mostrar preview de la URL
+        const preview = document.getElementById('logo-preview');
+        preview.innerHTML = `<p>Vista previa:</p><img src="${url}" class="photo-preview" onerror="this.style.display='none'" onload="this.style.display='block'">`;
+      }
+    }
+    */
+
+    /**
+     * Genera un avatar con iniciales para mostrar cuando no hay imagen
+     */
+    function generateInitialsAvatar(name, size = 60) {
+      const initials = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+      const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
+      const color = colors[name.charCodeAt(0) % colors.length];
+      
+      return `data:image/svg+xml,${encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+          <rect width="100%" height="100%" fill="${color}" rx="${size/2}"/>
+          <text x="50%" y="50%" text-anchor="middle" dy="0.35" fill="white" font-family="Arial" font-size="${size/2.5}" font-weight="bold">${initials}</text>
+        </svg>
+      `)}`;
+    }
+
+    // ========== FIN FUNCIONES DE CARGA DE IMÁGENES ==========
+
+    // ✅ LOGIN MEJORADO: muestra el error real
+    async function login() {
+      const code = document.getElementById('admin-code').value.trim();
+      const errorDiv = document.getElementById('login-error');
+      errorDiv.textContent = '';
+
+      if (!code) {
+        errorDiv.textContent = 'Ingresa el código';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/admin/students`, {
+          method: 'GET',
+          headers: {
+            'x-admin-code': code
+          }
+        });
+
+        if (res.status === 404) {
+          errorDiv.textContent = 'ERROR: /api/admin/login no existe (404). Revisa el backend api/[...path].js';
+          return;
+        }
+
+        if (res.status === 401) {
+          errorDiv.textContent = 'Código incorrecto (401)';
+          return;
+        }
+
+        if (!res.ok) {
+          const txt = await res.text();
+          errorDiv.textContent = `Error (${res.status}): ${txt}`;
+          return;
+        }
+
+        adminCode = code;
+        localStorage.setItem('admin_code', code);
+
+        document.getElementById('login-overlay').style.display = 'none';
+        document.getElementById('admin-container').style.display = 'block';
+
+        await loadSchoolConfig();
+        await loadDashboard();
+        await refreshElectionStatusUI();
+      } catch (err) {
+        errorDiv.textContent = 'Error de conexión: ' + err.message;
+      }
+    }
+
+    function showSection(section, clickedButton) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.admin-nav button').forEach(b => b.classList.remove('active'));
+
+      document.getElementById(`sec-${section}`).classList.add('active');
+      if (clickedButton) clickedButton.classList.add('active');
+
+      if (monitorInterval) {
+        clearInterval(monitorInterval);
+        monitorInterval = null;
+      }
+
+      if (section === 'dashboard') loadDashboard();
+      if (section === 'monitor') {
+        loadMonitorData();
+        monitorInterval = setInterval(loadMonitorData, 10000);
+      }
+      if (section === 'results') loadFinalResults();
+      if (section === 'students') loadStudents();
+      if (section === 'candidates') loadCandidates();
+      if (section === 'school') { loadSchoolConfig(); loadVotingPassword(); }
+      if (section === 'carnets') initCarnetsSection();
+
+      // Mostrar/ocultar botón flotante
+      toggleFloatingButton(section);
+    }
+
+    // ========== TOAST NOTIFICATIONS ==========
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      
+      setTimeout(() => toast.classList.add('show'), 10);
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    async function refreshElectionStatusUI() {
+      try {
+        const res = await fetch(`${API_URL}/check-status`);
+        const data = await res.json();
+        updateElectionButton(!!data.open);
+      } catch {}
+    }
+
+
+    // ========== MODO DE ELECCIÓN ==========
+    let currentElectionMode = 'personero';
+
+    function selectMode(mode) {
+      currentElectionMode = mode;
+      document.getElementById('election-mode-value').value = mode;
+      const modes = ['personero', 'contralor', 'ambos'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.style.borderColor = '#3b82f6';
+          btn.style.background = '#eff6ff';
+          btn.style.color = '#1d4ed8';
+          btn.style.fontWeight = '700';
+          btn.style.boxShadow = '0 0 0 3px rgba(59,130,246,.15)';
+        } else {
+          btn.style.borderColor = '#e2e8f0';
+          btn.style.background = '#f8fafc';
+          btn.style.color = '#1e293b';
+          btn.style.fontWeight = '400';
+          btn.style.boxShadow = 'none';
+        }
+      });
+    }
+
+    async function saveElectionMode() {
+      const mode = document.getElementById('election-mode-value').value;
+      const statusEl = document.getElementById('election-mode-status');
+      try {
+        const res = await fetch(`${API_URL}/admin/election-mode`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ mode })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          const labels = { personero: '🎓 Solo Personero', contralor: '📊 Solo Contralor', ambos: '🗳️ Personero y Contralor' };
+          statusEl.innerHTML = `<span style="color:#10b981;">✅ Modo guardado: <strong>${labels[mode]}</strong></span>`;
+          showToast('Modo de elección guardado', 'success');
+        } else {
+          statusEl.innerHTML = `<span style="color:#ef4444;">❌ ${data.error}</span>`;
+          showToast(data.error || 'Error al guardar modo', 'error');
+        }
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:#ef4444;">❌ Error de conexión.</span>`;
+      }
+    }
+
+    async function loadElectionMode() {
+      try {
+        const res = await fetch(`${API_URL}/config`);
+        const data = await res.json();
+        const mode = data.election_mode || 'personero';
+        selectMode(mode);
+      } catch (e) {}
+    }
+
+    // ========== FIN MODO DE ELECCIÓN ==========
+
+        async function loadSchoolConfig() {
+      try {
+        const res = await fetch(`${API_URL}/config`);
+        const data = await res.json();
+        schoolConfig = data;
+        document.getElementById('school-name').value = data.school_name || '';
+        // Cargar modo de elección
+        if (data.election_mode) selectMode(data.election_mode);
+        
+        // Mostrar vista previa del logo guardado
+        const logoUrl = data.school_logo_url || '';
+        if (logoUrl) {
+          // Guardar en campo oculto para compatibilidad
+          document.getElementById('school-logo-url-legacy').value = logoUrl;
+          
+          // Mostrar vista previa del escudo guardado
+          const previewDiv = document.getElementById('logo-preview');
+          previewDiv.innerHTML = `
+            <div style="margin-top: 1rem; padding: 1rem; background: #f8fafc; border-radius: 0.5rem; border: 2px solid #e2e8f0;">
+              <p style="margin-bottom: 0.5rem; font-weight: 600; color: #1e293b;">📸 Escudo actual del colegio:</p>
+              <img src="${logoUrl}" class="photo-preview" onerror="this.style.display='none'" onload="this.style.display='block'" style="max-width: 200px; max-height: 200px; border-radius: 0.5rem; border: 2px solid #e2e8f0;">
+              <p style="margin-top: 0.5rem; font-size: 0.875rem; color: #64748b;">Para cambiar el escudo, selecciona una nueva imagen arriba.</p>
+            </div>
+          `;
+        } else {
+          document.getElementById('logo-preview').innerHTML = `
+            <div style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-radius: 0.5rem; border: 2px solid #f59e0b;">
+              <p style="color: #92400e; font-size: 0.9rem;">⚠️ Aún no has cargado un escudo para el colegio.</p>
+            </div>
+          `;
+        }
+      } catch (err) {
+        console.error('Error cargando config:', err);
+      }
+    }
+
+    async function changeAdminCode() {
+      const currentCode = document.getElementById('current-admin-code-input').value.trim();
+      const newCode     = document.getElementById('new-admin-code-input').value.trim();
+      const confirmCode = document.getElementById('confirm-admin-code-input').value.trim();
+      const statusEl    = document.getElementById('admin-code-status');
+
+      statusEl.textContent = '';
+
+      if (!currentCode || !newCode || !confirmCode) {
+        statusEl.innerHTML = '<span style="color:#ef4444;">❌ Completa los tres campos.</span>';
+        return;
+      }
+      if (currentCode !== adminCode) {
+        statusEl.innerHTML = '<span style="color:#ef4444;">❌ El código actual no es correcto.</span>';
+        return;
+      }
+      if (newCode.length < 6) {
+        statusEl.innerHTML = '<span style="color:#ef4444;">❌ El nuevo código debe tener al menos 6 caracteres.</span>';
+        return;
+      }
+      if (newCode !== confirmCode) {
+        statusEl.innerHTML = '<span style="color:#ef4444;">❌ Los códigos nuevos no coinciden.</span>';
+        return;
+      }
+      if (newCode === currentCode) {
+        statusEl.innerHTML = '<span style="color:#f59e0b;">⚠️ El nuevo código es igual al actual. Elige uno diferente.</span>';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/admin/change-admin-code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ new_admin_code: newCode })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          // Actualizar el código en memoria y localStorage
+          adminCode = newCode;
+          localStorage.setItem('admin_code', newCode);
+
+          statusEl.innerHTML = '<span style="color:#10b981;">✅ Código de administrador actualizado correctamente.</span>';
+          showToast('Código de administrador cambiado', 'success');
+
+          // Limpiar campos
+          document.getElementById('current-admin-code-input').value = '';
+          document.getElementById('new-admin-code-input').value = '';
+          document.getElementById('confirm-admin-code-input').value = '';
+        } else {
+          statusEl.innerHTML = `<span style="color:#ef4444;">❌ ${data.error || 'Error al cambiar el código.'}</span>`;
+          showToast('Error al cambiar el código', 'error');
+        }
+      } catch (err) {
+        statusEl.innerHTML = '<span style="color:#ef4444;">❌ Error de conexión.</span>';
+      }
+    }
+
+    async function saveVotingPassword() {
+      const password = document.getElementById('voting-password-input').value.trim();
+      const statusEl = document.getElementById('voting-password-status');
+
+      try {
+        const res = await fetch(`${API_URL}/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ voting_password: password, admin_code: adminCode })
+        });
+
+        if (res.ok) {
+          if (password === '') {
+            statusEl.innerHTML = `<span style="color:#10b981;">✅ Contraseña eliminada. Las terminales ya no requerirán contraseña.</span>`;
+          } else {
+            statusEl.innerHTML = `<span style="color:#10b981;">✅ Contraseña guardada: <strong>${password}</strong></span>`;
+          }
+          showToast('Contraseña de terminal guardada', 'success');
+        } else {
+          statusEl.innerHTML = `<span style="color:#ef4444;">❌ Error al guardar la contraseña.</span>`;
+          showToast('Error al guardar contraseña', 'error');
+        }
+      } catch (err) {
+        statusEl.innerHTML = `<span style="color:#ef4444;">❌ Error de conexión.</span>`;
+      }
+    }
+
+    async function loadVotingPassword() {
+      try {
+        const res = await fetch(`${API_URL}/config`);
+        const data = await res.json();
+        const input = document.getElementById('voting-password-input');
+        const statusEl = document.getElementById('voting-password-status');
+        if (input) {
+          input.value = data.voting_password || '';
+          if (data.voting_password) {
+            statusEl.innerHTML = `<span style="color:#10b981;">🔒 Contraseña activa: <strong>${data.voting_password}</strong></span>`;
+          } else {
+            statusEl.innerHTML = `<span style="color:#64748b;">🔓 Sin contraseña — todas las terminales pueden votar sin activación.</span>`;
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function saveSchoolConfig() {
+      const name = document.getElementById('school-name').value.trim();
+      
+      // Solo usar datos de archivo Base64 (ya no se permite URL)
+      const logoData = document.getElementById('school-logo-data')?.value || '';
+
+      try {
+        const res = await fetch(`${API_URL}/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ school_name: name, school_logo_url: logoData, admin_code: adminCode })
+        });
+
+        if (res.ok) {
+          showToast('Configuración guardada correctamente', 'success');
+          schoolConfig = { school_name: name, school_logo_url: logoData };
+          
+          // Limpiar el área de carga
+          if (logoData) {
+            removeImage('school-logo-preview', 'school-logo-data');
+          }
+          
+          // Recargar la configuración para mostrar la vista previa actualizada
+          await loadSchoolConfig();
+        } else {
+          showToast('Error al guardar configuración', 'error');
+        }
+      } catch (err) {
+        showToast('Error de conexión', 'error');
+      }
+    }
+
+    async function loadDashboard() {
+      try {
+        const res = await fetch(`${API_URL}/stats`, { headers: { 'x-admin-code': adminCode } });
+        if (res.status === 401) { showToast('Código admin inválido', 'error'); return; }
+
+        const data = await res.json();
+        document.getElementById('stat-total').textContent = data.general.totalStudents;
+        document.getElementById('stat-voted').textContent = data.general.totalVoted;
+        document.getElementById('stat-participation').textContent = data.general.participation + '%';
+        document.getElementById('stat-candidates').textContent = data.results?.length || 0;
+
+        const gradeContainer = document.getElementById('grade-stats');
+        gradeContainer.innerHTML = (data.byGrade || []).map(g => `
+          <div style="margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <span>Grado ${g.grade}°</span>
+              <span>${g.voted}/${g.total_students} (${g.participation_percent}%)</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${g.participation_percent}%"></div></div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Error dashboard:', err);
+      }
+    }
+
+    async function loadMonitorData() {
+      try {
+        const res = await fetch(`${API_URL}/monitor`, { headers: { 'x-admin-code': adminCode } });
+        if (res.status === 401) { showToast('Código admin inválido', 'error'); return; }
+
+        const data = await res.json();
+        document.getElementById('monitor-last-update').textContent = `Última actualización: ${data.lastUpdate}`;
+
+        const summary = data.summary || { total:0, voted:0, pending:0, participation:0 };
+        document.getElementById('monitor-summary').innerHTML = `
+          <div class="stats-grid" style="margin-bottom:0;">
+            <div class="stat-card"><div class="stat-number">${summary.total}</div><div class="stat-label">Total Estudiantes</div></div>
+            <div class="stat-card" style="border-color:#10b981;"><div class="stat-number" style="color:#10b981;">${summary.voted}</div><div class="stat-label">Han Votado ✓</div></div>
+            <div class="stat-card" style="border-color:#f59e0b;"><div class="stat-number" style="color:#f59e0b;">${summary.pending}</div><div class="stat-label">Pendientes</div></div>
+            <div class="stat-card" style="border-color:#3b82f6;"><div class="stat-number">${summary.participation}%</div><div class="stat-label">Participación</div></div>
+          </div>
+        `;
+
+        const coursesByGrade = {};
+        (data.courses || []).forEach(c => {
+          if (!coursesByGrade[c.grade]) coursesByGrade[c.grade] = [];
+          coursesByGrade[c.grade].push(c);
+        });
+
+        let coursesHTML = '';
+        for (const [grade, courses] of Object.entries(coursesByGrade).sort((a,b)=>a[0]-b[0])) {
+          coursesHTML += `
+            <div class="grade-section">
+              <div class="grade-title">Grado ${grade}°</div>
+              <div class="monitor-grid">
+                ${courses.map(c => `
+                  <div class="monitor-card ${c.voted > 0 ? 'voted' : ''}">
+                    <div class="monitor-header">
+                      <span class="monitor-title">Curso ${c.course}</span>
+                      <span style="font-weight:bold;">${c.participation}%</span>
+                    </div>
+                    <div class="monitor-stats">
+                      <span>✓ ${c.voted} votaron</span>
+                      <span>○ ${c.pending} pendientes</span>
+                      <span>Total: ${c.total}</span>
+                    </div>
+                    <div class="progress-bar" style="margin-top:0.5rem; height:8px;">
+                      <div class="progress-fill" style="width:${c.participation}%;"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+        document.getElementById('monitor-courses').innerHTML = coursesHTML || '<p>No hay datos de cursos</p>';
+
+        document.getElementById('monitor-grades').innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Grado</th><th>Total</th><th>Voteeron</th><th>Pendientes</th><th>Participación</th></tr>
+            </thead>
+            <tbody>
+              ${(data.grades || []).map(g => `
+                <tr>
+                  <td><strong>${g.grade}°</strong></td>
+                  <td>${g.total}</td>
+                  <td style="color:#10b981; font-weight:600;">${g.voted}</td>
+                  <td>${g.pending}</td>
+                  <td><strong>${g.participation}%</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        console.error('Error monitoreo:', err);
+        document.getElementById('monitor-courses').innerHTML = '<p style="color:#ef4444;">Error al cargar datos.</p>';
+      }
+    }
+
+    async function loadFinalResults() {
+      try {
+        const res = await fetch(`${API_URL}/results`, { headers: { 'x-admin-code': adminCode } });
+        const data = await res.json();
+
+        const container = document.getElementById('final-results-content');
+        const statusDiv = document.getElementById('results-status');
+
+        const statusRes = await fetch(`${API_URL}/check-status`);
+        const statusData = await statusRes.json();
+
+        if (statusData.open) {
+          statusDiv.innerHTML = `<div class="results-closed">⚠️ <strong>La votación aún está abierta</strong><br>Cierra la votación desde el Dashboard para ver resultados oficiales.</div>`;
+        } else {
+          statusDiv.innerHTML = `<div class="results-open">✅ <strong>Votación cerrada</strong> - Resultados oficiales</div>`;
+        }
+
+        if (data.totalVotes === 0) {
+          container.innerHTML = '<p style="text-align:center; padding:2rem; color:#64748b;">No hay votos registrados aún.</p>';
+          return;
+        }
+
+        let winnerHTML = '';
+        if (data.winners && data.winners.length > 0) {
+          if (data.isTie) {
+            winnerHTML = `<div class="winner-card"><div class="winner-trophy">🏆</div><h3>¡EMPATE!</h3><p>Ganadores con ${data.winners[0].votes} votos:</p><h2>${data.winners.map(w => w.name).join(' / ')}</h2></div>`;
+          } else {
+            winnerHTML = `<div class="winner-card"><div class="winner-trophy">🏆</div><h3>¡GANADOR!</h3><h2>${data.winners[0].name}</h2><p style="font-size:1.25rem; margin-top:0.5rem;">${data.winners[0].votes} votos (${data.winners[0].percentage}%)</p></div>`;
+          }
+        }
+
+        // Generar tablas por rol
+        const mode = data.election_mode || 'personero';
+        const roleLabels = { personero: '🎓 Personero', contralor: '📊 Contralor' };
+        const resultsByRole = data.resultsByRole || {};
+        const winnersByRole = data.winnersByRole || {};
+
+        let roleResultsHTML = '';
+        const rolesToShow = mode === 'ambos' ? ['personero', 'contralor'] : [mode];
+
+        for (const role of rolesToShow) {
+          const roleResults = resultsByRole[role] || [];
+          const roleWinners = winnersByRole[role] || [];
+          const roleMaxVotes = roleResults.length > 0 ? Math.max(...roleResults.map(r => r.votes)) : 0;
+
+          let roleWinnerHTML = '';
+          if (roleWinners.length > 0) {
+            if (roleWinners.length > 1) {
+              roleWinnerHTML = `<div class="winner-card" style="margin-bottom:0.75rem;"><div class="winner-trophy">🏆</div><h3>¡EMPATE! ${roleLabels[role]}</h3><h2>${roleWinners.map(w => w.name).join(' / ')}</h2></div>`;
+            } else {
+              roleWinnerHTML = `<div class="winner-card" style="margin-bottom:0.75rem;"><div class="winner-trophy">🏆</div><h3>¡GANADOR! ${roleLabels[role]}</h3><h2>${roleWinners[0].name}</h2><p style="font-size:1.1rem;margin-top:.4rem;">${roleWinners[0].votes} votos (${roleWinners[0].percentage}%)</p></div>`;
+            }
+          }
+
+          roleResultsHTML += `
+            <div style="margin-bottom:2rem;">
+              <h3 style="font-size:1.1rem; color:#1e293b; margin-bottom:.75rem; padding:.5rem .75rem; background:#f1f5f9; border-radius:8px; border-left:4px solid #3b82f6;">${roleLabels[role] || role}</h3>
+              ${roleWinnerHTML}
+              <table>
+                <thead><tr><th>Pos.</th><th>Candidato</th><th>Partido/Lista</th><th>Votos</th><th>%</th></tr></thead>
+                <tbody>
+                  ${roleResults.map((r, index) => `
+                    <tr style="${index === 0 ? 'background:#fef3c7; font-weight:bold;' : ''}">
+                      <td>${index+1}°</td>
+                      <td>${r.name}</td>
+                      <td>${r.party || '-'}</td>
+                      <td>${r.votes}</td>
+                      <td><strong>${r.percentage}%</strong></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        container.innerHTML = roleResultsHTML + `
+          <div class="card" style="margin-top:2rem; text-align:center;">
+            <h3>Estadísticas</h3>
+            <div class="stats-grid" style="margin-top:1rem;">
+              <div class="stat-card"><div class="stat-number">${data.totalVotes}</div><div class="stat-label">Total Votos</div></div>
+              <div class="stat-card"><div class="stat-number">${data.totalStudents}</div><div class="stat-label">Electores</div></div>
+              <div class="stat-card"><div class="stat-number">${data.totalVoted}</div><div class="stat-label">Votantes</div></div>
+              <div class="stat-card"><div class="stat-number">${data.participation}%</div><div class="stat-label">Participación</div></div>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        console.error('Error resultados:', err);
+        document.getElementById('final-results-content').innerHTML = '<p style="color:#ef4444; text-align:center;">Error al cargar resultados.</p>';
+      }
+    }
+
+    // ========== IMPRIMIR RESULTADOS ==========
+    function printResults() {
+      const content = document.getElementById('final-results-content').innerHTML;
+      const status = document.getElementById('results-status').innerHTML;
+      
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Acta de Votación</title>
+          <style>
+            @page {
+              size: A4 portrait;
+              margin: 10mm 12mm;
+            }
+            * { box-sizing: border-box; }
+            html, body {
+              font-family: Arial, sans-serif;
+              font-size: 10pt;
+              margin: 0;
+              padding: 0;
+              width: 100%;
+              height: 100%;
+              color: #1e293b;
+            }
+            .page {
+              width: 100%;
+              max-height: 267mm;
+              overflow: hidden;
+              display: flex;
+              flex-direction: column;
+            }
+            h1 {
+              text-align: center;
+              color: #1e293b;
+              border-bottom: 2px solid #1e293b;
+              padding-bottom: 4px;
+              margin: 0 0 6px 0;
+              font-size: 13pt;
+            }
+            h3 { color: #3b82f6; margin: 6px 0 3px 0; font-size: 10pt; }
+            table { width: 100%; border-collapse: collapse; margin-top: 3px; }
+            th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; font-size: 9pt; }
+            th { background: #f1f5f9; font-weight: 700; }
+            .winner { background: #fef9c3; }
+            .stats {
+              display: grid;
+              grid-template-columns: repeat(4, 1fr);
+              gap: 5px;
+              margin: 5px 0;
+            }
+            .stat {
+              text-align: center;
+              padding: 5px 3px;
+              background: #f8fafc;
+              border-radius: 4px;
+              border: 1px solid #e2e8f0;
+            }
+            .stat-number { font-size: 13pt; font-weight: bold; color: #3b82f6; line-height: 1.2; }
+            .stat-label { font-size: 7.5pt; color: #64748b; }
+            .winner-card {
+              background: #fef9c3;
+              padding: 6px 10px;
+              text-align: center;
+              border: 2px solid #f59e0b;
+              border-radius: 6px;
+              margin: 4px 0;
+              font-size: 9.5pt;
+            }
+            .footer {
+              margin-top: 5px;
+              padding-top: 4px;
+              border-top: 1px solid #e2e8f0;
+              font-size: 8.5pt;
+              display: flex;
+              gap: 1.5rem;
+            }
+            .signature {
+              display: flex;
+              justify-content: space-around;
+              margin-top: 8px;
+            }
+            .sig-line { text-align: center; width: 160px; }
+            .sig-line div {
+              border-top: 1px solid #1e293b;
+              padding-top: 3px;
+              margin-top: 22px;
+              font-size: 8pt;
+            }
+            /* Ocultar elementos no necesarios del innerHTML clonado */
+            button, .btn { display: none !important; }
+            @media print {
+              html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              .page { page-break-after: avoid; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="page">
+            <h1>📋 ACTA DE VOTACIÓN ESCOLAR</h1>
+            ${status}
+            ${content}
+            <div class="footer">
+              <span><strong>Fecha:</strong> ${new Date().toLocaleDateString('es-CO')}</span>
+              <span><strong>Hora:</strong> ${new Date().toLocaleTimeString('es-CO')}</span>
+              <span><strong>Institución:</strong> ${schoolConfig.school_name || 'Colegio'}</span>
+            </div>
+            <div class="signature">
+              <div class="sig-line"><div>Presidente de Mesa</div></div>
+              <div class="sig-line"><div>Fiscal</div></div>
+              <div class="sig-line"><div>Secretario</div></div>
+            </div>
+          </div>
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      setTimeout(() => printWindow.print(), 500);
+    }
+
+    function exportResultsPDF() {
+      showToast('Generando PDF...', 'info');
+      printResults();
+    }
+
+    async function toggleElection() {
+      const btn = document.getElementById('btn-toggle');
+      const isOpen = btn.textContent.includes('Cerrar');
+      const action = isOpen ? 'close' : 'open';
+
+      try {
+        const res = await fetch(`${API_URL}/admin/election`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ action, admin_code: adminCode })
+        });
+
+        if (res.ok) {
+          updateElectionButton(action === 'open');
+          showToast(action === 'open' ? 'Votación abierta' : 'Votación cerrada', 'success');
+        } else {
+          showToast('Error al cambiar estado', 'error');
+        }
+      } catch (err) {
+        showToast('Error al cambiar estado', 'error');
+      }
+    }
+
+    function updateElectionButton(isOpen) {
+      const btn = document.getElementById('btn-toggle');
+      const status = document.getElementById('election-status');
+
+      if (isOpen) {
+        btn.textContent = 'Cerrar Votación';
+        btn.className = 'btn btn-danger';
+        status.textContent = 'Estado: Abierta';
+        status.style.color = '#10b981';
+      } else {
+        btn.textContent = 'Abrir Votación';
+        btn.className = 'btn btn-primary';
+        status.textContent = 'Estado: Cerrada';
+        status.style.color = '#64748b';
+      }
+    }
+
+    // Variable global para almacenar todos los estudiantes
+    let allStudents = [];
+    let filteredStudents = [];
+
+    async function loadStudents() {
+      try {
+        const res = await fetch(`${API_URL}/admin/students`, { headers: { 'x-admin-code': adminCode } });
+        const data = await res.json();
+
+        allStudents = data.students || [];
+        
+        if (allStudents.length === 0) {
+          document.getElementById('students-table-container').innerHTML = '<p>No hay estudiantes registrados</p>';
+          document.getElementById('course-stats-container').innerHTML = '';
+          return;
+        }
+
+        // Cargar opciones de filtros
+        populateFilterOptions();
+        
+        // Mostrar estadísticas por curso
+        displayCourseStats();
+        
+        // Aplicar filtros (inicialmente muestra todos)
+        applyStudentFilters();
+        
+      } catch (err) {
+        console.error('Error students:', err);
+      }
+    }
+
+    function populateFilterOptions() {
+      // Obtener grados únicos
+      const grades = [...new Set(allStudents.map(s => s.grade))].sort((a, b) => a - b);
+      const gradeSelect = document.getElementById('filter-student-grade');
+      gradeSelect.innerHTML = '<option value="all">Todos los grados</option>';
+      grades.forEach(g => {
+        gradeSelect.innerHTML += `<option value="${g}">${g === 0 ? 'Transición (0°)' : g + '°'}</option>`;
+      });
+
+      // Obtener cursos únicos
+      const courses = [...new Set(allStudents.map(s => s.course))].sort((a, b) => a - b);
+      const courseSelect = document.getElementById('filter-student-course');
+      courseSelect.innerHTML = '<option value="all">Todos los cursos</option>';
+      courses.forEach(c => {
+        courseSelect.innerHTML += `<option value="${c}">Curso ${c}</option>`;
+      });
+    }
+
+    function displayCourseStats() {
+      // Agrupar por grado y curso
+      const courseGroups = {};
+      
+      allStudents.forEach(s => {
+        const key = `${s.grade}-${s.course}`;
+        if (!courseGroups[key]) {
+          courseGroups[key] = { grade: s.grade, course: s.course, total: 0, voted: 0 };
+        }
+        courseGroups[key].total++;
+        if (s.has_voted) courseGroups[key].voted++;
+      });
+
+      // Ordenar por grado y curso
+      const sortedCourses = Object.values(courseGroups).sort((a, b) => {
+        if (a.grade !== b.grade) return a.grade - b.grade;
+        return a.course - b.course;
+      });
+
+      const container = document.getElementById('course-stats-container');
+      container.innerHTML = `
+        <div class="card" style="background: white; border: 2px solid #e2e8f0;">
+          <h3 style="margin-bottom: 1rem; color: #1e293b;">📊 Participación por Curso</h3>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem;">
+            ${sortedCourses.map(c => {
+              const percentage = c.total > 0 ? Math.round((c.voted / c.total) * 100) : 0;
+              const isLow = percentage < 50;
+              const bgColor = isLow ? '#fee2e2' : (percentage < 75 ? '#fef3c7' : '#dcfce7');
+              const textColor = isLow ? '#991b1b' : (percentage < 75 ? '#92400e' : '#166534');
+              const borderColor = isLow ? '#ef4444' : (percentage < 75 ? '#f59e0b' : '#22c55e');
+              
+              return `
+                <div style="padding: 0.75rem; background: ${bgColor}; border-left: 4px solid ${borderColor}; border-radius: 0.375rem;">
+                  <div style="font-weight: 600; color: ${textColor}; margin-bottom: 0.25rem;">${c.grade === 0 ? 'Trans' : c.grade}-${c.course}</div>
+                  <div style="font-size: 0.875rem; color: ${textColor};">
+                    ${c.voted}/${c.total} votaron (${percentage}%)
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function applyStudentFilters() {
+      const voteStatus = document.getElementById('filter-vote-status').value;
+      const grade = document.getElementById('filter-student-grade').value;
+      const course = document.getElementById('filter-student-course').value;
+      const nameSearch = document.getElementById('filter-student-name').value.toLowerCase().trim();
+
+      filteredStudents = allStudents.filter(s => {
+        // Filtro de estado de voto
+        if (voteStatus === 'voted' && !s.has_voted) return false;
+        if (voteStatus === 'pending' && s.has_voted) return false;
+
+        // Filtro de grado
+        if (grade !== 'all' && s.grade !== parseInt(grade)) return false;
+
+        // Filtro de curso
+        if (course !== 'all' && s.course !== parseInt(course)) return false;
+
+        // Filtro de nombre
+        if (nameSearch && !s.full_name.toLowerCase().includes(nameSearch)) return false;
+
+        return true;
+      });
+
+      displayFilteredStudents();
+      updateFilterCounter();
+    }
+
+    function displayFilteredStudents() {
+      const container = document.getElementById('students-table-container');
+      
+      if (filteredStudents.length === 0) {
+        container.innerHTML = '<p style="text-align: center; padding: 2rem; color: #64748b;">No se encontraron estudiantes con los filtros seleccionados.</p>';
+        return;
+      }
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Nombre</th>
+              <th>Grado</th>
+              <th>Curso</th>
+              <th>Lista</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredStudents.map(s => {
+              const rowStyle = s.has_voted ? 'background: #dcfce7;' : '';
+              return `
+                <tr style="${rowStyle}">
+                  <td><code style="font-weight: 600; color: #3b82f6;">${s.access_code}</code></td>
+                  <td style="font-weight: 500;">${s.full_name}</td>
+                  <td>${s.grade === 0 ? 'Trans.' : s.grade + '°'}</td>
+                  <td>${s.course}</td>
+                  <td>${s.list_number}</td>
+                  <td>${s.has_voted ? '<span style="color: #166534; font-weight: 600;">✅ Votó</span>' : '<span style="color: #64748b;">⏳ Pendiente</span>'}</td>
+                  <td><button onclick="deleteStudent('${s.id}')" class="btn btn-danger" style="padding:0.25rem 0.5rem; font-size:0.875rem;">Eliminar</button></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function updateFilterCounter() {
+      const counter = document.getElementById('filter-counter');
+      const total = allStudents.length;
+      const filtered = filteredStudents.length;
+      
+      if (filtered === total) {
+        counter.innerHTML = `📋 Mostrando todos los estudiantes (${total})`;
+        counter.style.background = '#dbeafe';
+        counter.style.borderColor = '#3b82f6';
+        counter.style.color = '#1e40af';
+      } else {
+        counter.innerHTML = `🔍 Mostrando ${filtered} de ${total} estudiantes`;
+        counter.style.background = '#fef3c7';
+        counter.style.borderColor = '#f59e0b';
+        counter.style.color = '#92400e';
+      }
+    }
+
+    function clearStudentFilters() {
+      document.getElementById('filter-vote-status').value = 'all';
+      document.getElementById('filter-student-grade').value = 'all';
+      document.getElementById('filter-student-course').value = 'all';
+      document.getElementById('filter-student-name').value = '';
+      applyStudentFilters();
+    }
+
+    function exportFilteredStudents() {
+      if (filteredStudents.length === 0) {
+        showToast('No hay estudiantes para exportar', 'error');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const wsData = [
+        ['Código', 'Nombre', 'Grado', 'Curso', 'Lista', 'Ha Votado'],
+        ...filteredStudents.map(s => [
+          s.access_code,
+          s.full_name,
+          s.grade,
+          s.course,
+          s.list_number,
+          s.has_voted ? 'Sí' : 'No'
+        ])
+      ];
+
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      XLSX.utils.book_append_sheet(wb, ws, 'Estudiantes');
+      XLSX.writeFile(wb, `estudiantes_filtrados_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showToast('Archivo exportado correctamente', 'success');
+    }
+
+    function printFilteredCarnets() {
+      if (filteredStudents.length === 0) {
+        showToast('No hay estudiantes para imprimir carnets', 'error');
+        return;
+      }
+      
+      // Cambiar a la pestaña de carnets con los filtros aplicados
+      showSection('carnets', document.querySelector('[data-sec="carnets"]'));
+      
+      // Aplicar los mismos filtros en la sección de carnets
+      setTimeout(() => {
+        const voteStatus = document.getElementById('filter-vote-status').value;
+        const grade = document.getElementById('filter-student-grade').value;
+        const course = document.getElementById('filter-student-course').value;
+        
+        if (voteStatus !== 'all') document.getElementById('filter-status').value = voteStatus === 'voted' ? 'voted' : 'pending';
+        if (grade !== 'all') document.getElementById('filter-grade').value = grade;
+        if (course !== 'all') document.getElementById('filter-course').value = course;
+        
+        loadStudentsForCarnets();
+      }, 100);
+      
+      showToast('Cambiando a sección de carnets con filtros aplicados', 'success');
+    }
+
+    function copyFilteredCodes() {
+      if (filteredStudents.length === 0) {
+        showToast('No hay códigos para copiar', 'error');
+        return;
+      }
+
+      const codes = filteredStudents.map(s => `${s.full_name}: ${s.access_code}`).join('\n');
+      
+      navigator.clipboard.writeText(codes).then(() => {
+        showToast(`${filteredStudents.length} códigos copiados al portapapeles`, 'success');
+      }).catch(() => {
+        // Fallback para navegadores que no soportan clipboard API
+        const textarea = document.createElement('textarea');
+        textarea.value = codes;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(`${filteredStudents.length} códigos copiados al portapapeles`, 'success');
+      });
+    }
+
+    // ========== FUNCIONES PARA AGREGAR ESTUDIANTE MANUALMENTE ==========
+
+    function openAddStudentModal() {
+      document.getElementById('add-student-modal').classList.add('active');
+      // Limpiar formulario
+      document.getElementById('new-student-name').value = '';
+      document.getElementById('new-student-grade').value = '';
+      document.getElementById('new-student-course').value = '';
+      document.getElementById('new-student-list-mode').value = 'auto';
+      document.getElementById('new-student-list').value = '';
+      document.getElementById('new-student-list').style.display = 'none';
+      updateCodePreview();
+    }
+
+    function closeAddStudentModal() {
+      document.getElementById('add-student-modal').classList.remove('active');
+    }
+
+    function toggleListInput() {
+      const mode = document.getElementById('new-student-list-mode').value;
+      const listInput = document.getElementById('new-student-list');
+      
+      if (mode === 'manual') {
+        listInput.style.display = 'block';
+        listInput.required = true;
+      } else {
+        listInput.style.display = 'none';
+        listInput.required = false;
+        listInput.value = '';
+      }
+      updateCodePreview();
+    }
+
+    function updateCodePreview() {
+      const grade = document.getElementById('new-student-grade').value;
+      const course = document.getElementById('new-student-course').value;
+      const listMode = document.getElementById('new-student-list-mode').value;
+      const listNumber = document.getElementById('new-student-list').value;
+      
+      const previewDisplay = document.getElementById('code-preview-display');
+      
+      if (grade === '' || grade === null || !course) {
+        previewDisplay.textContent = '-----';
+        previewDisplay.style.color = '#cbd5e1';
+        return;
+      }
+
+      // Generar preview del código
+      const gradeStr = grade.padStart(2, '0');
+      const courseStr = course;
+      const listStr = listMode === 'manual' && listNumber ? listNumber.padStart(2, '0') : '??';
+      
+      const codePreview = `${gradeStr}${courseStr}${listStr}`;
+      previewDisplay.textContent = codePreview;
+      previewDisplay.style.color = listStr === '??' ? '#f59e0b' : '#3b82f6';
+    }
+
+    async function addStudentManually() {
+      const name = document.getElementById('new-student-name').value.trim();
+      const grade = document.getElementById('new-student-grade').value;
+      const course = document.getElementById('new-student-course').value;
+      const listMode = document.getElementById('new-student-list-mode').value;
+      let listNumber = document.getElementById('new-student-list').value;
+
+      // Validaciones
+      if (!name) {
+        showToast('Ingresa el nombre del estudiante', 'error');
+        return;
+      }
+
+      if (grade === '' || grade === null || grade === undefined || !course) {
+        showToast('Selecciona el grado y curso', 'error');
+        return;
+      }
+
+      if (listMode === 'manual' && !listNumber) {
+        showToast('Ingresa el número de lista', 'error');
+        return;
+      }
+
+      // Si es autoasignar, obtener el siguiente número disponible
+      if (listMode === 'auto') {
+        const studentsInCourse = allStudents.filter(s => s.grade === parseInt(grade) && s.course === parseInt(course));
+        if (studentsInCourse.length === 0) {
+          listNumber = 1;
+        } else {
+          const maxList = Math.max(...studentsInCourse.map(s => s.list_number));
+          listNumber = maxList + 1;
+        }
+
+        if (listNumber > 99) {
+          showToast('No hay más números de lista disponibles para este curso (máximo 99)', 'error');
+          return;
+        }
+      }
+
+      // Preparar datos - NO enviar list_number para que el backend lo genere automáticamente
+      const studentData = {
+        full_name: name,
+        grade: parseInt(grade),
+        course: parseInt(course)
+      };
+      
+      // Si es manual, incluir el list_number específico (aunque el backend lo ignore por ahora)
+      if (listMode === 'manual') {
+        studentData.list_number = parseInt(listNumber);
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/admin/import`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-code': adminCode
+          },
+          body: JSON.stringify({
+            students: [studentData]
+          })
+        });
+
+        const result = await res.json();
+
+        if (res.ok && result.success && result.imported > 0) {
+          showToast(`✅ Estudiante agregado: ${name}`, 'success');
+          closeAddStudentModal();
+          loadStudents();
+        } else {
+          const errMsg = result.error || (result.errors && result.errors[0]) || 'No se pudo agregar el estudiante';
+          showToast(`Error: ${errMsg}`, 'error');
+        }
+      } catch (err) {
+        console.error('Error:', err);
+        showToast('Error de conexión al agregar estudiante', 'error');
+      }
+    }
+
+    // Mostrar/ocultar botón flotante según la sección activa
+    function toggleFloatingButton(section) {
+      const floatingBtn = document.getElementById('floating-add-student-btn');
+      if (section === 'students') {
+        floatingBtn.style.display = 'flex';
+      } else {
+        floatingBtn.style.display = 'none';
+      }
+    }
+
+    // ========== FIN FUNCIONES AGREGAR ESTUDIANTE ==========
+
+    async function deleteStudent(id) {
+      if (!confirm('¿Eliminar este estudiante?')) return;
+      try {
+        const res = await fetch(`${API_URL}/admin/students`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ id, admin_code: adminCode })
+        });
+        if (res.ok) { showToast('Estudiante eliminado', 'success'); loadStudents(); }
+        else showToast('Error al eliminar', 'error');
+      } catch {
+        showToast('Error al eliminar', 'error');
+      }
+    }
+
+    // ========== RESTABLECER VOTACIÓN ==========
+    async function resetElectionVotes() {
+      if (!confirm('⚠️ ¿Restablecer la votación?\n\nEsto restablecerá todos los votos a cero sin eliminar estudiantes ni candidatos. Los códigos de acceso se habilitarán nuevamente.')) {
+        return;
+      }
+
+      const confirm2 = prompt('Escribe "RESTABLECER" para confirmar:');
+      if (confirm2 !== 'RESTABLECER') {
+        showToast('Operación cancelada', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/admin/reset-votes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ admin_code: adminCode })
+        });
+
+        if (res.ok) {
+          showToast('Votación restablecida correctamente', 'success');
+          loadDashboard();
+          loadStudents();
+        } else {
+          showToast('Error al restablecer votación', 'error');
+        }
+      } catch (err) {
+        showToast('Error de conexión', 'error');
+      }
+    }
+
+    async function resetCodes() {
+      if (!confirm('¿Regenerar todos los códigos?')) return;
+      try {
+        const res = await fetch(`${API_URL}/admin/reset-codes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ admin_code: adminCode })
+        });
+        if (res.ok) { showToast('Códigos regenerados', 'success'); loadStudents(); }
+        else showToast('Error', 'error');
+      } catch {
+        showToast('Error', 'error');
+      }
+    }
+
+    async function clearStudents() {
+      if (!confirm('⚠️ ¿Eliminar todos los estudiantes?\n\nEsto eliminará SOLO los estudiantes. Los candidatos, votos y configuración se mantendrán.')) return;
+      
+      const c = prompt('Escribe ELIMINAR ESTUDIANTES para confirmar:');
+      if (c !== 'ELIMINAR ESTUDIANTES') return;
+      
+      try {
+        const res = await fetch(`${API_URL}/admin/clear-students`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ admin_code: adminCode })
+        });
+        if (res.ok) { showToast('Estudiantes eliminados', 'success'); location.reload(); }
+        else showToast('Error al eliminar estudiantes', 'error');
+      } catch {
+        showToast('Error de conexión', 'error');
+      }
+    }
+
+    // Lista local de candidatos para manejar el orden sin recargar
+    let candidatesLocal = [];
+
+
+    // ========== PESTAÑAS CANDIDATOS ==========
+    let currentCandidateTab = 'all';
+
+    function setCandidateTab(tab) {
+      currentCandidateTab = tab;
+      ['all', 'personero', 'contralor'].forEach(t => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (!btn) return;
+        btn.className = t === tab ? 'btn btn-primary' : 'btn btn-secondary';
+        btn.style.padding = '.5rem 1.1rem';
+        btn.style.fontSize = '.9rem';
+      });
+      renderCandidatesAdmin();
+    }
+
+    function selectNewCandidateRole(role) {
+      document.getElementById('new-candidate-role').value = role;
+      const pEl = document.getElementById('role-new-personero');
+      const cEl = document.getElementById('role-new-contralor');
+      if (role === 'personero') {
+        pEl.style.borderColor = '#3b82f6'; pEl.style.background = '#eff6ff'; pEl.style.color = '#1d4ed8'; pEl.style.fontWeight = '700';
+        cEl.style.borderColor = '#e2e8f0'; cEl.style.background = '#f8fafc'; cEl.style.color = '#64748b'; cEl.style.fontWeight = '600';
+      } else {
+        cEl.style.borderColor = '#10b981'; cEl.style.background = '#ecfdf5'; cEl.style.color = '#065f46'; cEl.style.fontWeight = '700';
+        pEl.style.borderColor = '#e2e8f0'; pEl.style.background = '#f8fafc'; pEl.style.color = '#64748b'; pEl.style.fontWeight = '600';
+      }
+    }
+    // ========== FIN PESTAÑAS CANDIDATOS ==========
+
+        async function loadCandidates() {
+      try {
+        const res = await fetch(`${API_URL}/admin/candidates`, { headers: { 'x-admin-code': adminCode } });
+        const data = await res.json();
+        candidatesLocal = data.candidates || [];
+        renderCandidatesAdmin();
+      } catch (err) {
+        console.error('Error candidates:', err);
+      }
+    }
+
+    function renderCandidatesAdmin() {
+      const container = document.getElementById('candidates-list-admin');
+      if (!candidatesLocal || candidatesLocal.length === 0) {
+        container.innerHTML = '<p>No hay candidatos registrados</p>';
+        return;
+      }
+
+      // Filtrar por pestaña activa
+      let filtered = candidatesLocal;
+      if (currentCandidateTab === 'personero') filtered = candidatesLocal.filter(c => c.role === 'personero');
+      else if (currentCandidateTab === 'contralor') filtered = candidatesLocal.filter(c => c.role === 'contralor');
+
+      // Contar por rol para mostrar encabezados
+      const countPersonero = candidatesLocal.filter(c => c.role === 'personero').length;
+      const countContralor = candidatesLocal.filter(c => c.role === 'contralor').length;
+      const tabInfo = document.querySelector('[id^="tab-btn-all"]');
+      if (tabInfo) {
+        document.getElementById('tab-btn-all').textContent = `📋 Todos (${candidatesLocal.length})`;
+        document.getElementById('tab-btn-personero').textContent = `🎓 Personeros (${countPersonero})`;
+        document.getElementById('tab-btn-contralor').textContent = `📊 Contralores (${countContralor})`;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p style="color:#64748b; text-align:center; padding:1.5rem;">No hay candidatos para este cargo.</p>`;
+        return;
+      }
+
+      const rows = filtered.map((c, i) => {
+        const realIndex = candidatesLocal.findIndex(x => x.id === c.id);
+        const upDisabled = i === 0 ? 'disabled' : '';
+        const downDisabled = i === filtered.length - 1 ? 'disabled' : '';
+        const upStyle = i === 0 ? 'background:#f1f5f9;color:#94a3b8;cursor:not-allowed;' : 'background:#e0f2fe;color:#0369a1;cursor:pointer;';
+        const downStyle = i === filtered.length - 1 ? 'background:#f1f5f9;color:#94a3b8;cursor:not-allowed;' : 'background:#e0f2fe;color:#0369a1;cursor:pointer;';
+        const photoHtml = c.photo_url
+          ? `<img src="${c.photo_url}" class="candidate-photo" onerror="this.src='${generateInitialsAvatar(c.name, 60)}'"`  + `>`
+          : `<img src="${generateInitialsAvatar(c.name, 60)}" class="candidate-photo">`;
+        const safeName = (c.name || '').replace(/'/g, "\\'");
+        const safeParty = (c.party || '').replace(/'/g, "\\'");
+        const safePhoto = (c.photo_url || '').replace(/'/g, "\\'");
+        return `<tr>
+          <td style="text-align:center;vertical-align:middle;">
+            <div style="display:flex;flex-direction:column;gap:2px;align-items:center;">
+              <button onclick="moveCandidateUp(${realIndex})" ${upDisabled}
+                style="border:none;${upStyle}border-radius:4px;width:26px;height:22px;font-size:.85rem;font-weight:700;line-height:1;"
+                title="Subir">▲</button>
+              <button onclick="moveCandidateDown(${realIndex})" ${downDisabled}
+                style="border:none;${downStyle}border-radius:4px;width:26px;height:22px;font-size:.85rem;font-weight:700;line-height:1;"
+                title="Bajar">▼</button>
+            </div>
+          </td>
+          <td>${photoHtml}</td>
+          <td>
+            <strong>${c.name}</strong><br>
+            <span style="font-size:.75rem; padding:.15rem .5rem; border-radius:999px; font-weight:600; ${c.role==='contralor' ? 'background:#ecfdf5;color:#065f46;' : 'background:#eff6ff;color:#1d4ed8;'}">
+              ${c.role==='contralor' ? '📊 Contralor' : '🎓 Personero'}
+            </span>
+          </td>
+          <td>${c.party || '<span style="color:#94a3b8">—</span>'}</td>
+          <td style="text-align:center;">${c.votes || 0}</td>
+          <td>
+            <button onclick="openEditCandidateModal('${c.id}','${safeName}','${safeParty}','${safePhoto}')"
+              class="btn btn-warning" style="padding:0.25rem 0.55rem;font-size:0.8rem;margin-right:0.25rem;">✏️ Editar</button>
+            <button onclick="deleteCandidate('${c.id}')"
+              class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.8rem;">🗑️</button>
+          </td>
+        </tr>`;
+      }).join('');
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th style="width:40px;">Orden</th>
+              <th style="width:65px;">Foto</th>
+              <th>Nombre</th>
+              <th>Partido/Lista</th>
+              <th style="width:60px;">Votos</th>
+              <th style="width:165px;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    async function moveCandidateUp(index) {
+      if (index <= 0) return;
+      // En pestañas filtradas, buscar el anterior candidato del mismo rol
+      let prevIndex = -1;
+      for (let i = index - 1; i >= 0; i--) {
+        if (currentCandidateTab === 'all' || candidatesLocal[i].role === candidatesLocal[index].role) {
+          prevIndex = i; break;
+        }
+      }
+      if (prevIndex === -1) return;
+      [candidatesLocal[prevIndex], candidatesLocal[index]] = [candidatesLocal[index], candidatesLocal[prevIndex]];
+      renderCandidatesAdmin();
+      await saveCandidateOrder();
+    }
+
+    async function moveCandidateDown(index) {
+      if (index >= candidatesLocal.length - 1) return;
+      // En pestañas filtradas, buscar el siguiente candidato del mismo rol
+      let nextIndex = -1;
+      for (let i = index + 1; i < candidatesLocal.length; i++) {
+        if (currentCandidateTab === 'all' || candidatesLocal[i].role === candidatesLocal[index].role) {
+          nextIndex = i; break;
+        }
+      }
+      if (nextIndex === -1) return;
+      [candidatesLocal[index], candidatesLocal[nextIndex]] = [candidatesLocal[nextIndex], candidatesLocal[index]];
+      renderCandidatesAdmin();
+      await saveCandidateOrder();
+    }
+
+    async function saveCandidateOrder() {
+      try {
+        await Promise.all(candidatesLocal.map((c, i) =>
+          fetch(`${API_URL}/admin/candidates`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+            body: JSON.stringify({ id: c.id, sort_order: i, admin_code: adminCode })
+          })
+        ));
+        showToast('Orden guardado', 'success');
+      } catch {
+        showToast('Error al guardar orden', 'error');
+      }
+    }
+
+    function openEditCandidateModal(candidateId, name, party, currentPhotoUrl) {
+      document.getElementById('edit-candidate-id').value = candidateId;
+      document.getElementById('edit-candidate-name').value = name || '';
+      document.getElementById('edit-candidate-party').value = party || '';
+      document.getElementById('edit-candidate-photo-data').value = '';
+      document.getElementById('edit-candidate-photo-removed').value = '0';
+      document.getElementById('edit-candidate-photo-preview').style.display = 'none';
+      document.getElementById('edit-photo-error').textContent = '';
+
+      if (currentPhotoUrl) {
+        const previewContainer = document.getElementById('edit-candidate-photo-preview');
+        const previewImg = document.getElementById('edit-candidate-photo-img');
+        previewImg.src = currentPhotoUrl;
+        previewImg.onerror = function() { previewImg.src = generateInitialsAvatar('C', 150); };
+        document.getElementById('edit-candidate-photo-filename').textContent = 'Foto actual';
+        document.getElementById('edit-candidate-photo-filesize').textContent = '';
+        previewContainer.style.display = 'flex';
+      }
+
+      document.getElementById('edit-photo-modal').classList.add('active');
+    }
+
+    function openEditPhotoModal(candidateId, currentPhotoUrl) {
+      const cand = candidatesLocal.find(c => c.id === candidateId) || {};
+      openEditCandidateModal(candidateId, cand.name || '', cand.party || '', currentPhotoUrl);
+    }
+
+    function closeEditPhotoModal() {
+      document.getElementById('edit-photo-modal').classList.remove('active');
+    }
+
+    async function saveCandidateEdit() {
+      const candidateId = document.getElementById('edit-candidate-id').value;
+      const name = document.getElementById('edit-candidate-name').value.trim();
+      const party = document.getElementById('edit-candidate-party').value.trim();
+      const photoData = document.getElementById('edit-candidate-photo-data').value;
+      const photoRemoved = document.getElementById('edit-candidate-photo-removed').value === '1';
+
+      if (!name) { showToast('El nombre es obligatorio', 'warning'); return; }
+
+      const payload = { id: candidateId, name, party, admin_code: adminCode };
+      if (photoData) {
+        payload.photo_url = photoData;          // foto nueva
+      } else if (photoRemoved) {
+        payload.photo_url = '';                  // borrar foto existente
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/admin/candidates`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          showToast('Candidato actualizado', 'success');
+          closeEditPhotoModal();
+          loadCandidates();
+        } else {
+          showToast('Error al actualizar candidato', 'error');
+        }
+      } catch {
+        showToast('Error de conexión', 'error');
+      }
+    }
+
+    async function saveCandidatePhoto() { await saveCandidateEdit(); }
+
+    async function addCandidate() {
+      const name = document.getElementById('new-candidate-name').value.trim();
+      const party = document.getElementById('new-candidate-party').value.trim();
+      const photoData = document.getElementById('new-candidate-photo-data').value;
+      const role = document.getElementById('new-candidate-role')?.value || 'personero';
+
+      if (!name) { showToast('Ingresa un nombre', 'warning'); return; }
+
+      const photo_url = photoData || document.getElementById('new-candidate-photo-url-legacy')?.value || '';
+
+      try {
+        const res = await fetch(`${API_URL}/admin/candidates`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ name, party, photo_url, role, admin_code: adminCode })
+        });
+
+        if (res.ok) {
+          document.getElementById('new-candidate-name').value = '';
+          document.getElementById('new-candidate-party').value = '';
+          // Limpiar imagen
+          removeImage('new-candidate-photo-preview', 'new-candidate-photo-data');
+          document.getElementById('new-candidate-photo-url-legacy').value = '';
+          showToast('Candidato agregado', 'success');
+          loadCandidates();
+        } else {
+          showToast('Error al crear candidato', 'error');
+        }
+      } catch {
+        showToast('Error', 'error');
+      }
+    }
+
+    async function deleteCandidate(id) {
+      if (!confirm('¿Eliminar este candidato?')) return;
+      try {
+        const res = await fetch(`${API_URL}/admin/candidates`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ id, admin_code: adminCode })
+        });
+        if (res.ok) { showToast('Candidato eliminado', 'success'); loadCandidates(); }
+        else showToast('Error', 'error');
+      } catch {
+        showToast('Error', 'error');
+      }
+    }
+
+    // ========== GENERADOR DE CARNETS ==========
+    async function initCarnetsSection() {
+      await loadStudentsForCarnets();
+    }
+
+    async function loadStudentsForCarnets() {
+      try {
+        const res = await fetch(`${API_URL}/admin/students`, { headers: { 'x-admin-code': adminCode } });
+        const data = await res.json();
+        
+        if (!data.students || data.students.length === 0) {
+          document.getElementById('carnets-container').innerHTML = '<p style="color:#64748b; text-align:center; padding:2rem;">No hay estudiantes registrados</p>';
+          return;
+        }
+
+        allStudentsForCarnets = data.students;
+        
+        // Llenar filtros de grado
+        const gradeSelect = document.getElementById('filter-grade');
+        const grades = [...new Set(data.students.map(s => s.grade))].sort((a,b) => a - b);
+        gradeSelect.innerHTML = '<option value="all">Todos los grados</option>' + 
+          grades.map(g => `<option value="${g}">${g === 0 ? 'Transición (0°)' : 'Grado ' + g + '°'}</option>`).join('');
+        
+        // Llenar filtros de curso
+        const courseSelect = document.getElementById('filter-course');
+        const courses = [...new Set(data.students.map(s => s.course))].sort((a,b) => a - b);
+        courseSelect.innerHTML = '<option value="all">Todos los cursos</option>' + 
+          courses.map(c => `<option value="${c}">Curso ${c}</option>`).join('');
+        
+        renderCarnets();
+      } catch (err) {
+        console.error('Error cargando estudiantes para carnets:', err);
+        document.getElementById('carnets-container').innerHTML = '<p style="color:#ef4444;">Error al cargar estudiantes</p>';
+      }
+    }
+
+    function renderCarnets() {
+      const gradeFilter = document.getElementById('filter-grade').value;
+      const courseFilter = document.getElementById('filter-course').value;
+      const statusFilter = document.getElementById('filter-status').value;
+      
+      let filtered = allStudentsForCarnets;
+      
+      if (gradeFilter !== 'all') {
+        filtered = filtered.filter(s => s.grade === parseInt(gradeFilter));
+      }
+      if (courseFilter !== 'all') {
+        filtered = filtered.filter(s => s.course === parseInt(courseFilter));
+      }
+      if (statusFilter === 'pending') {
+        filtered = filtered.filter(s => !s.has_voted);
+      } else if (statusFilter === 'voted') {
+        filtered = filtered.filter(s => s.has_voted);
+      }
+
+      const container = document.getElementById('carnets-container');
+      
+      if (filtered.length === 0) {
+        container.innerHTML = '<p style="color:#64748b; text-align:center; padding:2rem;">No hay estudiantes que coincidan con los filtros</p>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(s => `
+        <div class="carnet" id="carnet-${s.id}">
+          <div class="carnet-header">
+            <img src="${schoolConfig.school_logo_url || generatePlaceholderLogo()}" class="carnet-logo" onerror="this.src='${generatePlaceholderLogo()}'">
+            <div>
+              <div class="carnet-title">${schoolConfig.school_name || 'Colegio'}</div>
+              <div class="carnet-subtitle">Carnet Electoral</div>
+            </div>
+          </div>
+          <div class="carnet-info">
+            <p><strong>Estudiante:</strong> ${s.full_name}</p>
+            <p><strong>Grado:</strong> ${s.grade === 0 ? 'Transición' : s.grade + '°'} | <strong>Curso:</strong> ${s.course}</p>
+            <p><strong>Lista:</strong> ${s.list_number}</p>
+          </div>
+          <div class="carnet-code">${s.access_code}</div>
+          <div class="carnet-qr-container" id="qr-container-${s.id}">
+          </div>
+          <div class="carnet-footer">
+            Escanea el QR o usa el código • Votación ${new Date().getFullYear()}
+          </div>
+        </div>
+      `).join('');
+      
+      // Generar QR codes después de renderizar
+      setTimeout(() => {
+        // Verificar si la librería QRCode está disponible
+        if (typeof QRCode === 'undefined') {
+          console.error('Librería QRCode no está cargada');
+          showToast('Error: No se pudo cargar la librería de códigos QR. Intenta recargar la página.', 'error');
+          return;
+        }
+        
+        filtered.forEach(s => {
+          const container = document.getElementById(`qr-container-${s.id}`);
+          if (container) {
+            try {
+              // Limpiar contenedor
+              container.innerHTML = '';
+              
+              const baseURL = window.location.origin + window.location.pathname.replace('admin.html', 'index.html');
+              const qrData = `${baseURL}?code=${s.access_code}`;
+              
+              // Generar QR usando QRCode.js
+              new QRCode(container, {
+                text: qrData,
+                width: 120,
+                height: 120,
+                colorDark: '#1e293b',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+              });
+            } catch (err) {
+              console.error('Error generando QR para estudiante', s.full_name, ':', err);
+              container.innerHTML = '<div style="font-size:0.7rem;color:#ef4444;text-align:center;">Error QR</div>';
+            }
+          }
+        });
+      }, 300);
+    }
+
+    function generatePlaceholderLogo() {
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">
+          <rect width="100%" height="100%" fill="#f1f5f9" rx="25"/>
+          <path d="M25 8 L38 17 L38 33 L25 42 L12 33 L12 17 Z" fill="#3b82f6" opacity="0.3"/>
+          <text x="25" y="30" text-anchor="middle" font-family="Arial" font-size="16" fill="#1e40af">★</text>
+        </svg>
+      `);
+    }
+
+    function selectAllCarnets() {
+      document.querySelectorAll('.carnet').forEach(c => {
+        c.style.border = '2px solid #10b981';
+        c.style.background = '#f0fdf4';
+      });
+      showToast('Todos los carnets seleccionados', 'success');
+    }
+
+    function deselectAllCarnets() {
+      document.querySelectorAll('.carnet').forEach(c => {
+        c.style.border = '2px solid #1e293b';
+        c.style.background = 'white';
+      });
+      showToast('Selección limpiada', 'info');
+    }
+
+    function printCarnets() {
+      const container = document.getElementById('carnets-container');
+      const printWindow = window.open('', '_blank');
+      
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Carnets Electorales</title>
+          <style>
+            @page {
+              size: A4 portrait;
+              margin: 6mm;
+            }
+            * { box-sizing: border-box; }
+            body {
+              font-family: Arial, sans-serif;
+              margin: 0;
+              padding: 0;
+              background: white;
+            }
+            .carnet-grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              grid-template-rows: repeat(3, auto);
+              gap: 4mm;
+              width: 100%;
+            }
+            .carnet {
+              border: 1.5px solid #1e293b;
+              border-radius: 4px;
+              padding: 6px;
+              background: white;
+              page-break-inside: avoid;
+              width: 100%;
+              height: 88mm;
+              overflow: hidden;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .carnet-header {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+              border-bottom: 1.5px solid #e2e8f0;
+              padding-bottom: 5px;
+              margin-bottom: 5px;
+            }
+            .carnet-logo {
+              width: 44px;
+              height: 44px;
+              border-radius: 50%;
+              object-fit: contain;
+              padding: 2px;
+              background: #fff;
+              border: 1px solid #e2e8f0;
+              flex-shrink: 0;
+            }
+            .carnet-title {
+              font-weight: bold;
+              font-size: 0.68rem;
+              color: #1e293b;
+              line-height: 1.2;
+            }
+            .carnet-subtitle {
+              font-size: 0.6rem;
+              color: #64748b;
+            }
+            .carnet-info {
+              font-size: 0.65rem;
+              line-height: 1.4;
+            }
+            .carnet-code {
+              font-family: monospace;
+              font-size: 1.1rem;
+              font-weight: bold;
+              color: #3b82f6;
+              text-align: center;
+              padding: 4px;
+              background: #f1f5f9;
+              border-radius: 3px;
+              margin-top: 4px;
+            }
+            .carnet-qr-container {
+              display: flex;
+              justify-content: center;
+              margin: 4px 0;
+            }
+            .carnet-qr-container img,
+            .carnet-qr-container canvas {
+              border: 1.5px solid #e2e8f0;
+              border-radius: 3px;
+              width: 85px !important;
+              height: 85px !important;
+              max-width: 85px;
+            }
+            .carnet-footer {
+              font-size: 0.52rem;
+              color: #94a3b8;
+              text-align: center;
+              margin-top: 3px;
+              padding-top: 3px;
+              border-top: 1px dashed #e2e8f0;
+            }
+            @media print {
+              body { margin: 0; padding: 0; }
+              .carnet-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 4mm;
+              }
+              .carnet {
+                height: 88mm;
+                page-break-inside: avoid;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="carnet-grid">
+            ${container.innerHTML}
+          </div>
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      setTimeout(() => printWindow.print(), 500);
+    }
+
+    function exportCarnetsPDF() {
+      showToast('Generando PDF de carnets...', 'info');
+      printCarnets();
+    }
+
+    // ========== IMPORTAR EXCEL ==========
+    document.getElementById('excel-file')?.addEventListener('change', handleFileSelect);
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      document.getElementById('file-name').textContent = file.name;
+
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        try {
+          let data;
+          const fileData = e.target.result;
+
+          if (file.name.endsWith('.csv')) {
+            const text = new TextDecoder('utf-8').decode(fileData);
+            const lines = text.split('\n');
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+            const rows = [];
+
+            for (let i = 1; i < lines.length; i++) {
+              if (!lines[i].trim()) continue;
+              const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+              const row = {};
+              headers.forEach((h, idx) => row[h] = values[idx]);
+              rows.push(row);
+            }
+            data = rows;
+          } else {
+            const workbook = XLSX.read(fileData, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            data = XLSX.utils.sheet_to_json(firstSheet);
+          }
+
+          processExcelData(data);
+        } catch (err) {
+          showToast('Error al leer archivo: ' + err.message, 'error');
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function processExcelData(data) {
+      if (!Array.isArray(data) || data.length === 0) {
+        showToast('El archivo está vacío o no tiene el formato correcto', 'warning');
+        excelData = [];
+        return;
+      }
+
+      const mapped = data.map((row) => {
+        const findField = (possibleNames) => {
+          for (const name of possibleNames) {
+            if (row[name] !== undefined) return row[name];
+            const key = Object.keys(row).find(k => k.toLowerCase().trim() === name.toLowerCase());
+            if (key) return row[key];
+          }
+          return undefined;
+        };
+
+        const nombre = findField(['Nombre', 'Name', 'Estudiante', 'Alumno', 'Apellidos y Nombres', 'Apellido y Nombre', 'APELLIDOS Y NOMBRES', 'APELLIDO Y NOMBRE']);
+        const grado = findField(['Grado', 'Grade', 'Nivel', 'Año', 'GRADO', 'Grado/Nivel', 'NIVEL']);
+        const curso = findField(['Curso', 'Paralelo', 'Sección', 'Seccion', 'Course', 'CURSO', 'PARALELO', 'SECCION']);
+
+        const gradeVal = grado !== undefined && grado !== null && String(grado).trim() !== '' ? parseInt(grado) : null;
+        return {
+          full_name: nombre ? String(nombre).trim() : '',
+          grade: isNaN(gradeVal) ? null : gradeVal,
+          course: parseInt(curso) || 1,
+          list_number: 0
+        };
+      }).filter(s => s.full_name && s.grade !== null && s.grade >= 0);
+
+      excelData = mapped;
+
+      const preview = document.getElementById('import-preview');
+      if (mapped.length === 0) {
+        preview.innerHTML = `<div style="background:#fee2e2; border:2px solid #ef4444; color:#991b1b; padding:1rem; border-radius:0.5rem;">
+          <strong>⚠️ No se encontraron estudiantes válidos</strong><br>Columnas detectadas: ${Object.keys(data[0] || {}).join(', ')}
+        </div>`;
+        document.getElementById('btn-import').style.display = 'none';
+        return;
+      }
+
+      preview.innerHTML = `
+        <div style="background:#dcfce7; border:2px solid #22c55e; padding:1rem; border-radius:0.5rem; margin-bottom:1rem;">
+          ✅ <strong>${mapped.length} estudiantes válidos encontrados</strong><br>
+          <small>Códigos GGCLL: ejemplo grado 6 curso 1 lista 5 => 06105</small>
+        </div>
+        <h4>Vista previa (primeros 5):</h4>
+        <table style="margin-top:0.5rem; font-size:0.875rem; width:100%;">
+          <thead><tr><th>Nombre</th><th>Grado</th><th>Curso</th></tr></thead>
+          <tbody>
+            ${mapped.slice(0,5).map(s => `<tr><td>${s.full_name}</td><td>${s.grade}</td><td>${s.course}</td></tr>`).join('')}
+            ${mapped.length > 5 ? `<tr><td colspan="3" style="text-align:center; color:#64748b; padding:0.5rem;">... y ${mapped.length-5} más</td></tr>` : ''}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById('btn-import').style.display = 'block';
+    }
+
+    async function importStudents() {
+      if (!excelData || excelData.length === 0) {
+        showToast('No hay datos para importar', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-import');
+      btn.disabled = true;
+      btn.textContent = '⏳ Importando...';
+
+      try {
+        const studentsToSend = excelData.map(s => ({
+          full_name: String(s.full_name || '').trim(),
+          grade: parseInt(s.grade),
+          course: parseInt(s.course) || 1,
+          list_number: 0
+        })).filter(s => s.full_name && !isNaN(s.grade) && s.grade >= 0);
+
+        const res = await fetch(`${API_URL}/admin/import`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+          body: JSON.stringify({ students: studentsToSend, admin_code: adminCode })
+        });
+
+        const result = await res.json();
+        const resultDiv = document.getElementById('import-result');
+
+        if (!res.ok || !result.success) {
+          resultDiv.innerHTML = `<div style="background:#fee2e2; border:2px solid #ef4444; color:#991b1b; padding:1rem; border-radius:0.5rem; margin-top:1rem;">
+            <strong>❌ Error:</strong> ${result.error || 'Error desconocido'}
+          </div>`;
+          showToast('Error al importar', 'error');
+          return;
+        }
+
+        const skippedMsg = result.skipped > 0
+          ? `<p><strong>⚠️ Ya existían (omitidos):</strong> ${result.skipped} estudiantes</p>`
+          : '';
+        const importedColor = result.imported > 0 ? '#dcfce7' : '#fef3c7';
+        const importedBorder = result.imported > 0 ? '#22c55e' : '#f59e0b';
+        resultDiv.innerHTML = `<div style="background:${importedColor}; border:2px solid ${importedBorder}; padding:1rem; border-radius:0.5rem; margin-top:1rem;">
+          <h4>✅ Importación completada</h4>
+          <p><strong>✅ Nuevos importados:</strong> ${result.imported} estudiantes</p>
+          ${skippedMsg}
+          ${result.groups > 0 ? `<p><strong>Grupos (Grado-Curso):</strong> ${result.groups}</p>` : ''}
+          ${result.message ? `<p style="color:#92400e;">${result.message}</p>` : ''}
+        </div>`;
+
+        const toastMsg = result.imported > 0
+          ? `${result.imported} estudiantes importados${result.skipped > 0 ? `, ${result.skipped} omitidos (ya existían)` : ''}`
+          : `Sin cambios: los ${result.skipped} estudiantes ya estaban registrados`;
+        showToast(toastMsg, result.imported > 0 ? 'success' : 'warning');
+
+        if (result.imported > 0 || result.skipped > 0) {
+          excelData = [];
+          document.getElementById('btn-import').style.display = 'none';
+          document.getElementById('excel-file').value = '';
+          document.getElementById('file-name').textContent = 'Ningún archivo seleccionado';
+          document.getElementById('import-preview').innerHTML = '';
+        }
+      } catch (err) {
+        document.getElementById('import-result').innerHTML = `<div style="background:#fee2e2; border:2px solid #ef4444; color:#991b1b; padding:1rem; border-radius:0.5rem; margin-top:1rem;">
+          <strong>❌ Error de conexión:</strong> ${err.message}
+        </div>`;
+        showToast('Error de conexión', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ Importar Estudiantes';
+      }
+    }
+
+    // Permite enter en login
+    document.getElementById('admin-code').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') login();
+    });
+
+    // Cerrar modal al hacer clic fuera
+    document.getElementById('edit-photo-modal')?.addEventListener('click', function(e) {
+      if (e.target === this) closeEditPhotoModal();
+    });
+  </script>
+</body>
+</html>
